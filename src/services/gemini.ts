@@ -782,6 +782,7 @@ export interface StatsInterpretationResult {
   apaParagraph: string;
   anovaRows?: AnovaRow[];
   anovaGroups?: AnovaGroupSummary[];
+  anovaMethodNote?: string;
   ttestResults?: TTestResults;
   factorAnalysis?: FactorAnalysisResults;
   chiSquareResults?: ChiSquareResults;

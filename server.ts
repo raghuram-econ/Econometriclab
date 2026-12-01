@@ -2203,8 +2203,8 @@ The ACTUAL SE METHOD given below is ground truth for standard-error/inference me
       let responseSchema: any;
       let promptInstructionCustom = "";
 
-      if (analysisType === "ANOVA") {
-        promptInstructionCustom = `The analysis type is ANOVA (Analysis of Variance). Instead of standard regression coefficients, you must return an array of ANOVA table rows in the "anovaRows" field.
+      if (analysisType === "ANOVA" || analysisType === "Two-way ANOVA") {
+        promptInstructionCustom = `The analysis type is ${analysisType} (Analysis of Variance). Instead of standard regression coefficients, return the ANOVA table rows explicitly reported in the raw output in the "anovaRows" field. For Two-way ANOVA, preserve separate rows for Factor A, Factor B, their interaction, error, and total when present. Do not invent or recalculate omitted values.
 Each row object in "anovaRows" must have:
 - "source": Source of variation (e.g., "Between Groups", "Within Groups", "Total", or factor names)
 - "SS": Sum of Squares (e.g., "2124.5124" or null if not reported)

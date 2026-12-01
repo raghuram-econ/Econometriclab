@@ -25,7 +25,7 @@ import {
 import { useStore } from '../../store/useStore';
 import { interpretStatsOutput, StatsInterpretationResult } from '../../services/gemini';
 import { estimateModel, EstimationParams } from '../../lib/econometrics/estimators';
-import { calculateOneWayAnova } from '../../lib/econometrics/anova';
+import { calculateOneWayAnova, calculateTwoWayAnova } from '../../lib/econometrics/anova';
 import { calculateChiSquareIndependence } from '../../lib/econometrics/chiSquare';
 import { cn, copyTextToClipboard, safeDownloadFile } from '../../lib/utils';
 import { exportToLaTeX } from '../../lib/latexExporter';
@@ -92,6 +92,7 @@ export type AnalysisType =
   | 'IV'
   | 'DiD'
   | 'ANOVA'
+  | 'Two-way ANOVA'
   | 't-test'
   | 'Chi-square'
   | 'Factor Analysis'
@@ -112,6 +113,7 @@ const ESTIMATOR_LABELS: Record<AnalysisType, string> = {
   IV: 'IV/2SLS (Two Stage Least Squares)',
   DiD: 'DiD (Difference-in-Differences)',
   ANOVA: 'ANOVA (Analysis of Variance)',
+  'Two-way ANOVA': 'Two-way ANOVA (two factors + interaction)',
   't-test': 't-test (Mean Comparison)',
   'Chi-square': 'Chi-square Test',
   'Factor Analysis': 'Factor Analysis / PCA',
@@ -128,7 +130,7 @@ const ESTIMATOR_LABELS: Record<AnalysisType, string> = {
 // the right package/add-on, and hiding one risks blocking a legitimate paste.
 const COMMON_ESTIMATORS_BY_PROGRAM: Record<string, AnalysisType[]> = {
   R: ['OLS', 'Robust OLS', 'WLS', 'Logit', 'Probit', 'IV', 'DiD', 't-test', 'Tobit', 'Cox PH', 'Quantile'],
-  SPSS: ['OLS', 'Logit', 'Probit', 'ANOVA', 't-test', 'Chi-square', 'Factor Analysis'],
+  SPSS: ['OLS', 'Logit', 'Probit', 'ANOVA', 'Two-way ANOVA', 't-test', 'Chi-square', 'Factor Analysis'],
   Stata: ['OLS', 'Robust OLS', 'WLS', 'Logit', 'Probit', 'Panel FE', 'Panel RE', 'IV', 'DiD', 'Poisson', 'Tobit', 'Cox PH', 'Quantile'],
   Python: ['OLS', 'Robust OLS', 'WLS', 'Logit', 'Probit', 'Poisson', 'Tobit', 'Quantile', 'ARIMA'],
 };
@@ -350,6 +352,8 @@ function StatsInterpreterLabComponent() {
   const [depVar, setDepVar] = useState<string>('');
   const [indepVars, setIndepVars] = useState<string[]>([]);
   const [groupVar, setGroupVar] = useState<string>('');
+  const [factorAVar, setFactorAVar] = useState<string>('');
+  const [factorBVar, setFactorBVar] = useState<string>('');
   const [chiSquareRowVar, setChiSquareRowVar] = useState<string>('');
   const [chiSquareColumnVar, setChiSquareColumnVar] = useState<string>('');
   // Additional controls
@@ -442,12 +446,17 @@ function StatsInterpreterLabComponent() {
           setIndepVars([secondVar.name]);
           setGroupVar(secondVar.name);
           setChiSquareColumnVar(secondVar.name);
+          setFactorAVar(secondVar.name);
         }
         if (firstVar) setChiSquareRowVar(firstVar.name);
+        if ((currentDataset.variables?.length ?? 0) > 2) setFactorBVar(currentDataset.variables[2]?.name ?? '');
+        else setFactorBVar('');
       } else {
         setGroupVar('');
         setChiSquareRowVar(firstVar?.name ?? '');
         setChiSquareColumnVar('');
+        setFactorAVar('');
+        setFactorBVar('');
       }
       setEstimatedN(null);
     } else {
@@ -591,6 +600,58 @@ function StatsInterpreterLabComponent() {
           module: 'STAT-TESTS',
           specification: `${depVar} by ${groupVar} (one-way ANOVA)`,
           results: { ...model, anovaRows },
+          interpretation: apaParagraph
+        });
+        return;
+      }
+
+      if (analysisType === 'Two-way ANOVA') {
+        const model = calculateTwoWayAnova(currentDataset.data, depVar, factorAVar, factorBVar);
+        const format = (value: number | null) => value == null ? null : Number.isFinite(value) ? value.toFixed(4) : '∞';
+        const pText = (value: number | null) => value == null ? null : value < 0.001 ? '< 0.001' : value.toFixed(4);
+        const anovaRows = model.rows.map(row => ({
+          source: row.source,
+          SS: format(row.ss),
+          df: row.df == null ? null : String(row.df),
+          MS: format(row.ms),
+          F: format(row.f),
+          p: pText(row.p)
+        }));
+        const effectSummary = model.rows.slice(0, 3).map(row => `${row.source}: F(${row.df}, ${model.rows[3]?.df}) = ${format(row.f)}, p ${pText(row.p)}`).join('; ');
+        const apaParagraph = `A two-way fixed-effects ANOVA examined ${depVar} by ${factorAVar} and ${factorBVar} using ${model.n} complete observations. Type II tests yielded ${effectSummary}. The interaction tests whether the association between one factor and the outcome differs across levels of the other factor. ${model.methodNote}`;
+        const rawText = [
+          'TWO-WAY ANOVA WITH INTERACTION (calculated locally from the active dataset)',
+          `Outcome: ${depVar}`,
+          `Factor A: ${factorAVar}; Factor B: ${factorBVar}`,
+          `Complete observations: ${model.n}; excluded for missing/invalid values: ${model.excludedRows}`,
+          '',
+          'Source | Sum of Squares | df | Mean Square | F | p-value',
+          ...model.rows.map(row => `${row.source} | ${format(row.ss) ?? '—'} | ${row.df ?? '—'} | ${format(row.ms) ?? '—'} | ${format(row.f) ?? '—'} | ${pText(row.p) ?? '—'}`),
+          '',
+          model.methodNote
+        ].join('\n');
+
+        setRawOutput(rawText);
+        setResult({
+          anovaRows,
+          anovaMethodNote: model.methodNote,
+          assumptions: [{
+            testName: 'ANOVA assumptions and design',
+            statistic: `${factorAVar} × ${factorBVar}; Type II partial sums of squares`,
+            pValue: 'N/A',
+            verdict: 'Review'
+          }],
+          apaParagraph
+        });
+        setEstimatedN(model.n);
+        setShowCitation(false);
+        setIsSimulated(false);
+        addToHistory({
+          id: Math.random().toString(36).substring(7),
+          timestamp: new Date().toISOString(),
+          module: 'STAT-TESTS',
+          specification: `${depVar} by ${factorAVar} × ${factorBVar} (two-way ANOVA with interaction)`,
+          results: model,
           interpretation: apaParagraph
         });
         return;
@@ -814,8 +875,8 @@ function StatsInterpreterLabComponent() {
         researchContext || `Empirical analysis using ${analysisType} estimator.`
       );
       // AI explains ANOVA output but must not replace locally calculated values.
-      setResult(analysisType === 'ANOVA' && result?.anovaRows
-        ? { ...data, anovaRows: result.anovaRows, anovaGroups: result.anovaGroups, assumptions: result.assumptions }
+      setResult((analysisType === 'ANOVA' || analysisType === 'Two-way ANOVA') && result?.anovaRows
+        ? { ...data, anovaRows: result.anovaRows, anovaGroups: result.anovaGroups, anovaMethodNote: result.anovaMethodNote, assumptions: result.assumptions }
         : data);
       setShowCitation(false);
       setIsSimulated(false);
@@ -1183,6 +1244,7 @@ function StatsInterpreterLabComponent() {
                       <option value="IV">IV/2SLS (Two-Stage Least Squares)</option>
                       <option value="DiD">Difference-in-Differences (DiD)</option>
                       <option value="ANOVA">One-way ANOVA (single grouping factor)</option>
+                      <option value="Two-way ANOVA">Two-way ANOVA (two factors + interaction)</option>
                       <option value="t-test">t-test (Mean Comparison)</option>
                       <option value="Chi-square">Chi-square Test</option>
                       <option value="Factor Analysis">Factor Analysis / PCA</option>
@@ -1224,6 +1286,12 @@ function StatsInterpreterLabComponent() {
                         if (nextDepVar === groupVar) {
                           setGroupVar((currentDataset?.variables ?? []).find(v => v.name !== nextDepVar)?.name ?? '');
                         }
+                        if (nextDepVar === factorAVar) {
+                          setFactorAVar((currentDataset?.variables ?? []).find(v => v.name !== nextDepVar && v.name !== factorBVar)?.name ?? '');
+                        }
+                        if (nextDepVar === factorBVar) {
+                          setFactorBVar((currentDataset?.variables ?? []).find(v => v.name !== nextDepVar && v.name !== factorAVar)?.name ?? '');
+                        }
                       }}
                       className="w-full text-xs border border-slate-200 rounded-lg p-2.5 bg-white font-medium font-mono text-blue-600"
                     >
@@ -1248,12 +1316,30 @@ function StatsInterpreterLabComponent() {
                           <option key={v.name} value={v.name}>{v.name}</option>
                         ))}
                       </select>
-                      <p className="text-[10px] text-violet-700">Choose a numeric outcome and a grouping column with at least two groups. The current one-way ANOVA does not test model assumptions.</p>
+                      <p className="text-[10px] text-violet-700">Choose a numeric outcome and a grouping column with at least two groups. Assumptions are not tested by this calculation.</p>
+                    </div>
+                  )}
+
+                  {analysisType === 'Two-way ANOVA' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-violet-50 border border-violet-100 rounded-lg">
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-violet-700 font-mono block">Factor A (categorical)</label>
+                        <select value={factorAVar} onChange={e => setFactorAVar(e.target.value)} className="w-full text-xs border border-violet-200 rounded-lg p-2.5 bg-white font-mono">
+                          {(currentDataset?.variables ?? []).filter(v => v.name !== depVar && v.name !== factorBVar).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-violet-700 font-mono block">Factor B (categorical)</label>
+                        <select value={factorBVar} onChange={e => setFactorBVar(e.target.value)} className="w-full text-xs border border-violet-200 rounded-lg p-2.5 bg-white font-mono">
+                          {(currentDataset?.variables ?? []).filter(v => v.name !== depVar && v.name !== factorAVar).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                        </select>
+                      </div>
+                      <p className="sm:col-span-2 text-[10px] text-violet-700">Choose two categorical factors. The model tests both main effects and their interaction; all factor combinations must be represented with repeated observations.</p>
                     </div>
                   )}
 
                   {/* Regressors (independent variables) */}
-                  {analysisType !== 'ANOVA' && <div className="space-y-1.5">
+                  {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && <div className="space-y-1.5">
                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono block">
                       Independent Regressors (X):
                     </label>
@@ -1508,7 +1594,7 @@ function StatsInterpreterLabComponent() {
                 ) : workbenchMode === 'live' ? (
                   <>
                     <Check className="w-3.5 h-3.5" />
-                    {analysisType === 'ANOVA'
+                    {analysisType === 'ANOVA' || analysisType === 'Two-way ANOVA'
                       ? 'Calculated locally from selected dataset; assumptions not tested'
                       : analysisType === 'Chi-square'
                         ? 'Pearson Chi-square calculated locally from selected dataset'
@@ -1525,8 +1611,8 @@ function StatsInterpreterLabComponent() {
               {/* SECTION I: COEFFICIENTS TABLE or specialized table */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">
-                  {analysisType === 'ANOVA'
-                    ? 'I. ANOVA TABLE (ANALYSIS OF VARIANCE)'
+                  {analysisType === 'ANOVA' || analysisType === 'Two-way ANOVA'
+                    ? analysisType === 'Two-way ANOVA' ? 'I. TWO-WAY ANOVA TABLE' : 'I. ANOVA TABLE (ANALYSIS OF VARIANCE)'
                     : analysisType === 't-test'
                     ? 'I. T-TEST RESULTS'
                     : analysisType === 'Chi-square'
@@ -1536,7 +1622,7 @@ function StatsInterpreterLabComponent() {
                     : 'I. REGRESSION COEFFICIENTS'}
                 </h4>
                 <div className="overflow-x-auto">
-                  {analysisType === 'ANOVA' ? (
+                  {analysisType === 'ANOVA' || analysisType === 'Two-way ANOVA' ? (
                     <div className="space-y-5">
                     <table className="w-full font-mono text-[11px] border-t-2 border-b-2 border-slate-900 text-left">
                       <thead>
@@ -1562,7 +1648,7 @@ function StatsInterpreterLabComponent() {
                         ))}
                       </tbody>
                     </table>
-                    <div>
+                    {result?.anovaGroups && result.anovaGroups.length > 0 && <div>
                       <h5 className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-2">Group summaries</h5>
                       <table className="w-full font-mono text-[11px] border-t border-b border-slate-300 text-left">
                         <thead><tr className="border-b border-slate-200 bg-slate-100">
@@ -1577,7 +1663,8 @@ function StatsInterpreterLabComponent() {
                           </tr>
                         ))}</tbody>
                       </table>
-                    </div>
+                    </div>}
+                    {result?.anovaMethodNote && <p className="text-[10px] leading-relaxed text-amber-800 bg-amber-50 border border-amber-100 rounded-lg p-3">{result.anovaMethodNote}</p>}
                     </div>
                   ) : analysisType === 't-test' ? (
                     <div className="bg-[#f2f4f8] border border-slate-200 rounded p-4 font-mono text-[11px] space-y-2">
@@ -1755,7 +1842,7 @@ function StatsInterpreterLabComponent() {
                     </table>
                   )}
                 </div>
-                {!(analysisType === 'ANOVA' || analysisType === 't-test' || analysisType === 'Factor Analysis' || analysisType === 'Chi-square') && (
+                {!(analysisType === 'ANOVA' || analysisType === 'Two-way ANOVA' || analysisType === 't-test' || analysisType === 'Factor Analysis' || analysisType === 'Chi-square') && (
                   <p className="font-mono text-[9px] text-slate-500 italic">
                     Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
                   </p>
@@ -1909,7 +1996,7 @@ function StatsInterpreterLabComponent() {
               </div>
 
               {/* NEW SECTION V: PUBLICATION-READY OUTPUT TABLE (AER/AEJ STYLE) */}
-              {analysisType !== 'ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-3 pt-6 border-t border-slate-300">
+              {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-3 pt-6 border-t border-slate-300">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">V. PUBLICATION TABLE (AER/AEJ STYLE)</h4>
@@ -1985,7 +2072,7 @@ function StatsInterpreterLabComponent() {
               </div>}
 
               {/* NEW SECTION VI: REPLICABILITY / EXPORT CENTER */}
-              {analysisType !== 'ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-3 pt-6 border-t border-slate-300">
+              {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-3 pt-6 border-t border-slate-300">
                 <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">VI. EXPORT CENTER (CODE REPLICATION)</h4>
                 <p className="text-[10px] text-slate-400">Generate fully reproducible, authentic scripts to recreate this analysis in external environments:</p>
                 <div className="grid grid-cols-3 gap-3">
@@ -2003,7 +2090,7 @@ function StatsInterpreterLabComponent() {
               </div>}
 
               {/* NEW SECTION VII: ACADEMIC COGNITIVE INSIGHTS PANEL */}
-              {analysisType !== 'ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-4 pt-6 border-t border-slate-300">
+              {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-4 pt-6 border-t border-slate-300">
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-[#1a2744]" />
                   <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">VII. COGNITIVE INSIGHTS DECK</h4>
@@ -2109,7 +2196,7 @@ function StatsInterpreterLabComponent() {
               </div>}
 
               {/* NEW SECTION VIII: SIDE-BY-SIDE HISTORICAL RUNS COMPARISON */}
-              {analysisType !== 'ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-4 pt-6 border-t border-slate-300">
+              {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-4 pt-6 border-t border-slate-300">
                 <div className="flex items-center gap-2 justify-between">
                   <div className="flex items-center gap-2">
                     <Table className="w-4 h-4 text-[#1a2744]" />
