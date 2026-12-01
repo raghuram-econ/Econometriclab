@@ -321,15 +321,20 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
   // Replication code for the genuine proportional-odds cumulative logit MLE.
   const orderedReplicationCode = useMemo(() => {
     if (!orderedResult) return null;
-    const xFormula = orderedPredictors.join(' + ');
-    const levels = orderedResult.categories.map((category: number) => `"${category}"`).join(', ');
-    const stata = `ologit ${orderedOutcome} ${orderedPredictors.join(' ')}\nestimates store ordered_logit\n\n* Predicted probability for each response category\npredict p_outcome*, pr`;
-    const r = `library(ordinal)\ndata$${orderedOutcome} <- ordered(data$${orderedOutcome}, levels = c(${levels}))\nmodel <- clm(${orderedOutcome} ~ ${xFormula}, data = data, link = "logit")\nsummary(model)\n\n# Average predicted probabilities\npredict(model, newdata = data, type = "prob")`;
+    const quote = (value: string) => JSON.stringify(value);
+    const categories: number[] = orderedResult.categories;
+    const predictors = orderedPredictors.map((name, index) => ({ name, alias: `x${index + 1}` }));
+    const aliases = predictors.map(item => item.alias);
+    const predictorFormula = aliases.join(' + ');
+    const sourceNames = [orderedOutcome, ...orderedPredictors];
+    const stataMissing = sourceNames.map(name => `missing(${name})`).join(' | ');
+    const stata = `* Export the active app dataset as your_data.csv and set this as Stata's working directory.\nclear all\nimport delimited using "your_data.csv", clear varnames(1)\ndrop if ${stataMissing}\nquietly ologit ${orderedOutcome}\nestimates store ordered_null\nologit ${orderedOutcome} ${orderedPredictors.join(' ')}\nestimates store ordered_logit\nlrtest ordered_null ordered_logit\nestimates restore ordered_logit\nestat ic\ndisplay "Log likelihood = " e(ll)\ndisplay "McFadden pseudo-R2 = " e(r2_p)\n\n* Predicted probabilities for all response categories\npredict pr_*, pr\nsummarize pr_*`;
+    const rColumns = predictors.map(item => `  ${item.alias} = suppressWarnings(as.numeric(as.character(raw[[${quote(item.name)}]])))`).join(',\n');
+    const r = `# Install once if needed: install.packages("ordinal")\nlibrary(ordinal)\n\n# Export the active app dataset as your_data.csv first.\nraw <- read.csv("your_data.csv", check.names = FALSE)\nd <- data.frame(\n  y = suppressWarnings(as.numeric(as.character(raw[[${quote(orderedOutcome)}]]))),\n${rColumns}\n)\nd <- d[complete.cases(d), , drop = FALSE]\nd$y <- ordered(d$y, levels = c(${categories.join(', ')}))\n\nmodel <- clm(y ~ ${predictorFormula}, data = d, link = "logit")\nsummary(model)\nAIC(model)\nBIC(model)\nlogLik(model)\n\n# McFadden pseudo-R2 and LR test against an intercept-only model\ncounts <- table(d$y)\nnull_logLik <- sum(counts * log(counts / sum(counts)))\nLR <- 2 * (as.numeric(logLik(model)) - null_logLik)\ndf <- length(${JSON.stringify(orderedPredictors)})\nc(LR_chisq = LR, df = df, p_value = pchisq(LR, df, lower.tail = FALSE))\n1 - as.numeric(logLik(model)) / null_logLik\nexp(coef(model)[c(${aliases.map(quote).join(', ')} )])\n\n# Average predicted probability for each response category\nprobabilities <- predict(model, newdata = d[c(${aliases.map(quote).join(', ')} )], type = "prob")$fit\ncolMeans(probabilities)`;
+    const pythonColumns = [`    "y": pd.to_numeric(raw[${quote(orderedOutcome)}], errors="coerce")`, ...predictors.map(item => `    ${quote(item.alias)}: pd.to_numeric(raw[${quote(item.name)}], errors="coerce")`)].join(',\n');
+    const python = `# Install once if needed: python -m pip install pandas statsmodels\nimport numpy as np\nimport pandas as pd\nfrom scipy.stats import chi2\nfrom statsmodels.miscmodels.ordinal_model import OrderedModel\n\n# Export the active app dataset as your_data.csv first.\nraw = pd.read_csv("your_data.csv")\nmodel_data = pd.DataFrame({\n${pythonColumns}\n}).dropna()\nmodel_data["y"] = pd.Categorical(\n    model_data["y"], categories=[${categories.join(', ')}], ordered=True\n)\n\n# Selected predictor mapping: ${predictors.map(item => `${item.alias} = ${item.name}`).join('; ')}\n# OrderedModel uses cutpoints; do not add a constant to the predictors.\nmodel = OrderedModel(\n    model_data["y"], model_data[[${aliases.map(quote).join(', ')}]], distr="logit"\n)\nresult = model.fit(method="bfgs", disp=False)\nprint(result.summary())\nprint("AIC:", result.aic)\nprint("BIC:", result.bic)\n\ncounts = model_data["y"].value_counts(sort=False)\nnull_loglik = (counts * np.log(counts / counts.sum())).sum()\nlr = 2 * (result.llf - null_loglik)\nprint("LR chi-square:", lr)\nprint("LR test p-value:", chi2.sf(lr, df=${predictors.length}))\nprint("McFadden pseudo-R2:", 1 - result.llf / null_loglik)\nprint("Odds ratios:", np.exp(result.params.loc[[${aliases.map(quote).join(', ')}]]))\n\n# Average predicted probability for each response category\nprobabilities = pd.DataFrame(\n    result.model.predict(result.params), columns=[${categories.join(', ')}]\n)\nprint(probabilities.mean())`;
 
-    return {
-      stata: `use "${(dataset?.name || 'your_data.dta').replace(/^Uploaded:\s*/, '').replace(/\\/g, '/')}", clear\n${stata}`,
-      r: `data <- read.csv("${(dataset?.name || 'your_data.csv').replace(/^Uploaded:\s*/, '').replace(/\\/g, '/')}")\n${r}`
-    };
+    return { stata, r, python };
   }, [orderedResult, orderedOutcome, orderedPredictors]);
 
   return (
@@ -468,7 +473,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                     <span className="text-sm font-serif font-bold text-stone-800">{fmt(lpResult.logLikelihood, 2)}</span>
                   </div>
                   <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-center">
-                    <span className="text-[10px] uppercase font-mono tracking-widest text-stone-400 block">McFadden R²</span>
+                    <span className="text-[10px] uppercase font-mono tracking-widest text-stone-400 block">McFadden RÂ²</span>
                     <span className="text-sm font-serif font-bold text-stone-800">{fmt(lpResult.mcfaddenR2, 4)}</span>
                   </div>
                   <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-center">
@@ -493,7 +498,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                       <thead>
                         <tr>
                           <th>Variable</th>
-                          <th>Coeff (β)</th>
+                          <th>Coeff (Î²)</th>
                           <th>Std Error</th>
                           <th>z-stat</th>
                           <th>p-value</th>
@@ -511,7 +516,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                               <td className="text-right">{fmt(coef.zStat)}</td>
                               <td className="text-right">{fmtP(coef.pValue)}</td>
                               <td className="text-right font-mono text-xs text-blue-800">
-                                {coef.mem !== null ? fmt(coef.mem, 4) : '—'}
+                                {coef.mem !== null ? fmt(coef.mem, 4) : 'â€”'}
                               </td>
                             </tr>
                           );
@@ -520,7 +525,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                     </table>
                   </div>
                   <span className="text-[10px] text-stone-400 block mt-2 font-serif italic">
-                    * MEM: Marginal Effects at the Mean (∂P/∂x) represents the derivative of the probability of a positive outcome with respect to the continuous regressor, evaluated at sample averages.
+                    * MEM: Marginal Effects at the Mean (âˆ‚P/âˆ‚x) represents the derivative of the probability of a positive outcome with respect to the continuous regressor, evaluated at sample averages.
                   </span>
                 </div>
 
@@ -881,9 +886,9 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">Valid N</span><span className="font-mono font-bold">{orderedResult.n}</span></div>
                     <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">Log-Likelihood</span><span className="font-mono font-bold">{fmt(orderedResult.logLikelihood)}</span></div>
-                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">LR χ² ({orderedResult.lrDf})</span><span className="font-mono font-bold">{fmt(orderedResult.lrStatistic)}</span></div>
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">LR Ï‡Â² ({orderedResult.lrDf})</span><span className="font-mono font-bold">{fmt(orderedResult.lrStatistic)}</span></div>
                     <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">LR test p-value</span><span className="font-mono font-bold">{fmtP(orderedResult.lrPValue)}</span></div>
-                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">McFadden pseudo-R²</span><span className="font-mono font-bold">{fmt(orderedResult.pseudoRSquared)}</span></div>
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">McFadden pseudo-RÂ²</span><span className="font-mono font-bold">{fmt(orderedResult.pseudoRSquared)}</span></div>
                   </div>
                   <p className="text-[10px] leading-relaxed text-stone-500">A positive coefficient increases the odds of being in a higher response category, holding other predictors constant. Standard errors use the observed information matrix when it is invertible.</p>
                   <div className="overflow-x-auto">
@@ -917,9 +922,9 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                   <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
                     <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">Replication Code (Proportional-Odds Ordered Logit)</h3>
                     <p className="text-xs text-stone-500 font-serif italic">
-                      These commands estimate the same proportional-odds model in Stata and R. Minor differences may occur from optimizer settings and missing-value handling.
+                      Export the active dataset as your_data.csv, place it in each program's working directory, and run the corresponding script. These scripts use the selected variables and response-category order; small differences may arise from optimizer tolerances.
                     </p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Stata (.do)</span>
                         <pre className="mt-1 p-4 bg-slate-900 rounded-xl font-mono text-[11px] text-red-300 overflow-x-auto whitespace-pre-wrap">{orderedReplicationCode.stata}</pre>
@@ -927,6 +932,10 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">R (.R)</span>
                         <pre className="mt-1 p-4 bg-slate-900 rounded-xl font-mono text-[11px] text-blue-300 overflow-x-auto whitespace-pre-wrap">{orderedReplicationCode.r}</pre>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Python (.py)</span>
+                        <pre className="mt-1 p-4 bg-slate-900 rounded-xl font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap">{orderedReplicationCode.python}</pre>
                       </div>
                     </div>
                   </div>
