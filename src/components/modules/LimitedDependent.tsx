@@ -14,6 +14,7 @@ import {
 import { runOLS } from '../../lib/econometrics/ols';
 import { runTobitMLE } from '../../lib/econometrics/tobit';
 import { estimateModel } from '../../lib/econometrics/estimators';
+import { estimateOrdinalLogit } from '../../lib/econometrics/ordinalLogit';
 import { Dataset, AnalysisResult } from '../../types';
 import { cn, fmt, fmtP, stars } from '../../lib/utils';
 import jStat from 'jstat';
@@ -296,53 +297,14 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
     }
   };
 
-  // --- ORDERED LOGIT ESTIMATOR (ACCUMULATIVE THRESHOLD APPROXIMATION) ---
+  // --- PROPORTIONAL-ODDS ORDERED LOGIT ESTIMATOR ---
   const handleEstimateOrdered = () => {
     if (!orderedOutcome || orderedPredictors.length === 0) return;
     try {
-      const data = dataset.data || [];
-      
-      // Get all unique sorted categories
-      const categories = Array.from(new Set(data.map(r => Number(r[orderedOutcome]))))
-        .filter(v => !isNaN(v))
-        .sort((a, b) => a - b);
-
-      if (categories.length < 3) {
-        throw new Error('Ordered Logit requires an ordinal outcome variable with at least 3 distinct ranked categories.');
-      }
-
-      // We approximate by running binary logits for each cut-point: cumulative threshold method
-      // e.g., for categories [1, 2, 3], cut-points are at >=2 and >=3
-      // Each cut-point is a genuine Logit fit (via the shared estimateModel IRLS solver -
-      // the same estimator used by the Logit/Probit tab), not a linear probability model.
-      const cutpointsResults: any[] = [];
-
-      for (let idx = 1; idx < categories.length; idx++) {
-        const thresholdVal = categories[idx];
-        if (thresholdVal === undefined) continue;
-        const binaryData = data.map(r => ({
-          ...r,
-          binary_y: Number(r[orderedOutcome]) >= thresholdVal ? 1 : 0
-        }));
-
-        // Fit a real binary Logit at this cut-point so the "Binary Logit Proxy"
-        // label is accurate (estimateModel does its own numeric parsing/cleaning).
-        const logitProxy = estimateModel('Logit', {
-          data: binaryData,
-          yVar: 'binary_y',
-          xVars: orderedPredictors,
-          includeIntercept: true
-        });
-        cutpointsResults.push({
-          threshold: `Y >= ${thresholdVal}`,
-          logitProxy
-        });
-      }
-
+      const model = estimateOrdinalLogit(dataset.data || [], orderedOutcome, orderedPredictors);
       const formattedResult = {
-        categories,
-        cutpointsResults,
-        specification: `Ordered Threshold Proxy: ${orderedOutcome} ~ ${orderedPredictors.join(' + ')}`
+        ...model,
+        specification: `Proportional-Odds Ordered Logit: ${orderedOutcome} ~ ${orderedPredictors.join(' + ')}`
       };
 
       setOrderedResult(formattedResult);
@@ -356,27 +318,17 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
     }
   };
 
-  // Replication code for the Ordered tab must reproduce what the app
-  // actually fits: a sequence of independent binary logits at each
-  // cumulative cutpoint (see handleEstimateOrdered above), not a genuine
-  // proportional-odds ordered logit (Stata's ologit / R's MASS::polr) --
-  // those would NOT reproduce this module's own numbers.
+  // Replication code for the genuine proportional-odds cumulative logit MLE.
   const orderedReplicationCode = useMemo(() => {
     if (!orderedResult) return null;
     const xFormula = orderedPredictors.join(' + ');
-    const thresholds: number[] = (orderedResult.categories || []).slice(1);
-
-    const stata = thresholds.map(t =>
-      `gen binary_y_${t} = (${orderedOutcome} >= ${t})\nlogit binary_y_${t} ${orderedPredictors.join(' ')}`
-    ).join('\n\n');
-
-    const r = thresholds.map(t =>
-      `data$binary_y_${t} <- as.integer(data$${orderedOutcome} >= ${t})\nmodel_${t} <- glm(binary_y_${t} ~ ${xFormula}, data = data, family = binomial(link = "logit"))\nsummary(model_${t})`
-    ).join('\n\n');
+    const levels = orderedResult.categories.map((category: number) => `"${category}"`).join(', ');
+    const stata = `ologit ${orderedOutcome} ${orderedPredictors.join(' ')}\nestimates store ordered_logit\n\n* Predicted probability for each response category\npredict p_outcome*, pr`;
+    const r = `library(ordinal)\ndata$${orderedOutcome} <- ordered(data$${orderedOutcome}, levels = c(${levels}))\nmodel <- clm(${orderedOutcome} ~ ${xFormula}, data = data, link = "logit")\nsummary(model)\n\n# Average predicted probabilities\npredict(model, newdata = data, type = "prob")`;
 
     return {
-      stata: `* Cumulative-threshold binary logit proxy (matches this app's own\n* "Ordered Logit" tab -- NOT a genuine proportional-odds ologit)\nuse "${(dataset?.name || 'your_data.dta').replace(/^Uploaded:\s*/, '').replace(/\\/g, '/')}", clear\n\n${stata}`,
-      r: `# Cumulative-threshold binary logit proxy (matches this app's own\n# "Ordered Logit" tab -- NOT a genuine proportional-odds polr/ologit)\ndata <- read.csv("${(dataset?.name || 'your_data.csv').replace(/^Uploaded:\s*/, '').replace(/\\/g, '/')}")\n\n${r}`
+      stata: `use "${(dataset?.name || 'your_data.dta').replace(/^Uploaded:\s*/, '').replace(/\\/g, '/')}", clear\n${stata}`,
+      r: `data <- read.csv("${(dataset?.name || 'your_data.csv').replace(/^Uploaded:\s*/, '').replace(/\\/g, '/')}")\n${r}`
     };
   }, [orderedResult, orderedOutcome, orderedPredictors]);
 
@@ -916,54 +868,56 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-wider text-stone-800">Proportional Odds Assumption Note</h4>
                     <p className="text-xs mt-0.5 leading-relaxed">
-                      Ordered Logit models assume the coefficients (β) are invariant across cutpoints. If this "parallel lines" assumption is violated, the coefficients would significantly diverge across thresholds, requiring a Generalized Ordered Logit or Multinomial framework instead.
+                      This is a proportional-odds cumulative Logit MLE: one common slope vector is estimated across all category cutpoints. The parallel-lines assumption is required but is not automatically tested by this local estimator.
                     </p>
                   </div>
                 </div>
 
-                {/* Categories and proxy thresholds */}
+                {/* Proportional-odds results */}
                 <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">
-                    Cumulative Threshold Estimations (Binary Logit Proxies)
+                    Proportional-Odds Ordered Logit Results
                   </h3>
-                  <div className="space-y-6">
-                    {orderedResult.cutpointsResults.map((cp: any, idx: number) => (
-                      <div key={idx} className="border-t border-stone-100 pt-4 first:border-t-0 first:pt-0">
-                        <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded uppercase tracking-wider">
-                          Threshold: {cp.threshold}
-                        </span>
-                        <div className="overflow-x-auto mt-2">
-                          <table className="journal-table">
-                            <thead>
-                              <tr>
-                                <th>Variable</th>
-                                <th>Estimate</th>
-                                <th>Std Error</th>
-                                <th>p-value</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {cp.logitProxy.coefficients.map((coef: any) => (
-                                <tr key={coef.variable}>
-                                  <td className="font-mono text-xs">{coef.variable}</td>
-                                  <td className="text-right">{fmt(coef.estimate)}</td>
-                                  <td className="text-right">{fmt(coef.stdError)}</td>
-                                  <td className="text-right">{fmtP(coef.pValue)}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">Valid N</span><span className="font-mono font-bold">{orderedResult.n}</span></div>
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">Log-Likelihood</span><span className="font-mono font-bold">{fmt(orderedResult.logLikelihood)}</span></div>
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">LR χ² ({orderedResult.lrDf})</span><span className="font-mono font-bold">{fmt(orderedResult.lrStatistic)}</span></div>
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">LR test p-value</span><span className="font-mono font-bold">{fmtP(orderedResult.lrPValue)}</span></div>
+                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">McFadden pseudo-R²</span><span className="font-mono font-bold">{fmt(orderedResult.pseudoRSquared)}</span></div>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-stone-500">A positive coefficient increases the odds of being in a higher response category, holding other predictors constant. Standard errors use the observed information matrix when it is invertible.</p>
+                  <div className="overflow-x-auto">
+                    <table className="journal-table">
+                      <thead><tr><th>Variable</th><th className="text-right">Estimate</th><th className="text-right">Std. Error</th><th className="text-right">z</th><th className="text-right">p-value</th><th className="text-right">Odds Ratio</th></tr></thead>
+                      <tbody>{orderedResult.coefficients.map((coef: any) => (
+                        <tr key={coef.variable}>
+                          <td className="font-mono text-xs">{coef.variable}</td>
+                          <td className="text-right">{fmt(coef.estimate)}</td>
+                          <td className="text-right">{coef.stdError == null ? 'N/A' : fmt(coef.stdError)}</td>
+                          <td className="text-right">{coef.zStat == null ? 'N/A' : fmt(coef.zStat)}</td>
+                          <td className="text-right">{coef.pValue == null ? 'N/A' : fmtP(coef.pValue)}</td>
+                          <td className="text-right">{fmt(coef.oddsRatio)}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-600 mb-2">Estimated cutpoints</h4>
+                      <div className="flex flex-wrap gap-2">{orderedResult.cutpoints.map((cutpoint: number, idx: number) => <span key={idx} className="px-2 py-1 rounded bg-stone-100 text-[10px] font-mono">{orderedResult.categories[idx]} | {orderedResult.categories[idx + 1]}: {fmt(cutpoint)}</span>)}</div>
+                    </div>
+                    <div>
+                      <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-600 mb-2">Average predicted category probabilities</h4>
+                      <div className="flex flex-wrap gap-2">{orderedResult.averagePredictedProbabilities.map((entry: any) => <span key={entry.category} className="px-2 py-1 rounded bg-blue-50 text-[10px] font-mono">{entry.category}: {(entry.probability * 100).toFixed(1)}%</span>)}</div>
+                    </div>
                   </div>
                 </div>
 
                 {orderedReplicationCode && (
                   <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">Replication Code (Cutpoint Logit Proxies)</h3>
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">Replication Code (Proportional-Odds Ordered Logit)</h3>
                     <p className="text-xs text-stone-500 font-serif italic">
-                      This reproduces the app's actual cumulative-threshold binary logit method above -- a true ordered logit (Stata <span className="font-mono">ologit</span> / R <span className="font-mono">MASS::polr</span>) will NOT match these coefficients.
+                      These commands estimate the same proportional-odds model in Stata and R. Minor differences may occur from optimizer settings and missing-value handling.
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
