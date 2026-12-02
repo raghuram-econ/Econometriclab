@@ -31,9 +31,10 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   // not a raw filename, and backslashes in a Windows path break R's parser --
   // strip the prefix and normalize slashes the same way as the other
   // code-generators in this app (ReplicationCodeTab.tsx, StatsInterpreterLab.tsx).
-  const safeFilePath = (filePath || 'your_data.csv')
+  const candidateFilePath = (filePath || 'your_data.csv')
     .replace(/^Uploaded:\s*/, '')
     .replace(/\\/g, '/');
+  const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'your_data.csv';
   const y = yVariable || 'y';
   const xVars = xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3'];
   const robust = options.robust ?? false;
@@ -88,10 +89,11 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
 
   const getStataCode = (): string => {
     const vceOption = clusterVar ? `, vce(cluster ${clusterVar})` : robust ? `, vce(robust)` : '';
+    const panelVceOption = clusterVar ? ` vce(cluster ${clusterVar})` : robust ? ` vce(robust)` : '';
     switch (modelType) {
       case 'ols':
         return `* 1. Load your econometric dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Run Ordinary Least Squares (OLS) regression
 regress ${y} ${xVars.join(' ')}${vceOption}
@@ -102,7 +104,7 @@ esttab model_ols, se star(* 0.10 ** 0.05 *** 0.01) b(%8.4f) se(%8.4f)`;
 
       case 'logit':
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Run Logistic MLE Regression
 logit ${y} ${xVars.join(' ')}${vceOption}
@@ -113,7 +115,7 @@ esttab model_logit, se pr2 star(* 0.10 ** 0.05 *** 0.01)`;
 
       case 'probit':
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Run Probit MLE Regression
 probit ${y} ${xVars.join(' ')}${vceOption}
@@ -124,30 +126,30 @@ esttab model_probit, se pr2 star(* 0.10 ** 0.05 *** 0.01)`;
 
       case 'panel_fe':
         return `* 1. Load panel dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Declare cross-section and time series dimensions
 xtset ${panelId} ${timeId}
 
 * 3. Estimate Panel Fixed Effects model
-xtreg ${y} ${xVars.join(' ')}, fe${vceOption}`;
+xtreg ${y} ${xVars.join(' ')}, fe${panelVceOption}`;
 
       case 'panel_re':
         return `* 1. Load panel dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Declare cross-section and time series dimensions
 xtset ${panelId} ${timeId}
 
 * 3. Estimate Panel Random Effects model
-xtreg ${y} ${xVars.join(' ')}, re${vceOption}`;
+xtreg ${y} ${xVars.join(' ')}, re${panelVceOption}`;
 
       case 'iv':
         const endog = xVars[0] || 'endogenous_x';
         const controls = xVars.slice(1).join(' ');
         const instr = instruments.join(' ');
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Run Two-Stage Least Squares (2SLS) IV model
 * Syntax: ivregress 2sls depvar (endog_var = instrument) exogenous_controls
@@ -156,7 +158,7 @@ ivregress 2sls ${y} (${endog} = ${instr}) ${controls}${vceOption}`;
       case 'arima':
         const [p, d, q] = orders;
         return `* 1. Load time series dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Set chronological sorting key
 tsset ${timeId}
@@ -166,7 +168,7 @@ arima ${y}, arima(${p},${d},${q})`;
 
       case 'survival_cox':
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Tell Stata the survival time variable and survival/failure event indicator
 stset ${y}, failure(${timeId})
@@ -176,7 +178,7 @@ stcox ${xVars.join(' ')}`;
 
       case 'poisson':
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Run Poisson Regression (count outcome, log link)
 poisson ${y} ${xVars.join(' ')}${vceOption}
@@ -187,7 +189,7 @@ esttab model_poisson, se star(* 0.10 ** 0.05 *** 0.01) b(%8.4f) se(%8.4f)`;
 
       case 'negbin':
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Run Negative Binomial Regression (handles overdispersion vs Poisson)
 nbreg ${y} ${xVars.join(' ')}${vceOption}
@@ -198,7 +200,7 @@ esttab model_negbin, se star(* 0.10 ** 0.05 *** 0.01) b(%8.4f) se(%8.4f)`;
 
       case 'tobit':
         return `* 1. Load dataset
-use "your_data.dta", clear
+import delimited "${safeFilePath}", clear
 
 * 2. Estimate Type I Tobit, left-censored at ${cutoff}
 tobit ${y} ${xVars.join(' ')}, ll(${cutoff})
@@ -215,6 +217,11 @@ esttab model_tobit, se star(* 0.10 ** 0.05 *** 0.01) b(%8.4f) se(%8.4f)`;
   const getRCode = (): string => {
     const xFormula = xVars.join(' + ');
     const clusterOpt = clusterVar ? `, cluster = ~${clusterVar}` : robust ? `, vcov = "HC1"` : '';
+    const glmInference = clusterVar
+      ? `\nlibrary(sandwich)\nlibrary(lmtest)\ncoeftest(model, vcov = vcovCL(model, cluster = data$${clusterVar}))`
+      : robust
+      ? `\nlibrary(sandwich)\nlibrary(lmtest)\ncoeftest(model, vcov = vcovHC(model, type = "HC1"))`
+      : '';
     switch (modelType) {
       case 'ols':
         return `# 1. Load fixest and modelsummary libraries
@@ -222,7 +229,7 @@ library(fixest)
 library(modelsummary)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate OLS with robust standard errors
 model <- feols(${y} ~ ${xFormula}${clusterOpt}, data = data)
@@ -235,26 +242,26 @@ modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01), fmt = 4)`;
 library(modelsummary)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate Logistic Regression using Maximum Likelihood
 model <- glm(${y} ~ ${xFormula}, family = binomial(link = "logit"), data = data)
 
 # 4. Display results with stars
-modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))`;
+modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))${glmInference}`;
 
       case 'probit':
         return `# 1. Load modelsummary library
 library(modelsummary)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate Probit Model using Maximum Likelihood
 model <- glm(${y} ~ ${xFormula}, family = binomial(link = "probit"), data = data)
 
 # 4. Display results
-modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))`;
+modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))${glmInference}`;
 
       case 'panel_fe':
         return `# 1. Load fixest library for efficient panel estimations
@@ -262,7 +269,7 @@ library(fixest)
 library(modelsummary)
 
 # 2. Read panel dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Fit Fixed-Effects model (specifying entity/panel fixed effect inside '|')
 model <- feols(${y} ~ ${xFormula} | ${panelId}, data = data)
@@ -275,7 +282,7 @@ modelsummary(model, cluster = ~${panelId}, stars = TRUE)`;
 library(plm)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Fit Random-Effects model
 model <- plm(${y} ~ ${xFormula}, data = data, index = c("${panelId}", "${timeId}"), model = "random")
@@ -292,7 +299,7 @@ summary(model)`;
 library(fixest)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Run Instrumental Variables (IV) 2SLS
 # Syntax: feols(y ~ exogenous_controls | endogenous_var ~ instruments, data)
@@ -308,7 +315,7 @@ summary(model)`;
 library(forecast)
 
 # 2. Read time series dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Convert target column into a standard R Time Series object
 ts_series <- ts(data$${y})
@@ -324,7 +331,7 @@ summary(model)`;
 library(survival)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate Cox Proportional Hazards survival model
 # Surv(time, event) defines the survival object
@@ -338,13 +345,13 @@ summary(model)`;
 library(modelsummary)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate Poisson Regression (count outcome, log link)
 model <- glm(${y} ~ ${xFormula}, family = poisson(link = "log"), data = data)
 
 # 4. Display results with stars
-modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))`;
+modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))${glmInference}`;
 
       case 'negbin':
         return `# 1. Load MASS (glm.nb) and modelsummary libraries
@@ -352,13 +359,13 @@ library(MASS)
 library(modelsummary)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate Negative Binomial Regression (handles overdispersion vs Poisson)
 model <- glm.nb(${y} ~ ${xFormula}, data = data)
 
 # 4. Display results with stars
-modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))`;
+modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))${glmInference}`;
 
       case 'tobit':
         return `# 1. Load AER (tobit) and modelsummary libraries
@@ -366,7 +373,7 @@ library(AER)
 library(modelsummary)
 
 # 2. Read dataset
-data <- read.csv("your_data.csv")
+data <- read.csv(file.choose())
 
 # 3. Estimate Type I Tobit, left-censored at ${cutoff}
 model <- tobit(${y} ~ ${xFormula}, left = ${cutoff}, data = data)
@@ -386,6 +393,9 @@ modelsummary(model, stars = c('*' = 0.1, '**' = 0.05, '***' = 0.01))`;
       : robust
       ? `, cov_type='HC1'`
       : '';
+    const panelCov = clusterVar
+      ? `cov_type='clustered', clusters=df['${clusterVar}']`
+      : robust ? `cov_type='robust'` : `cov_type='unadjusted'`;
 
     switch (modelType) {
       case 'ols':
@@ -421,7 +431,7 @@ X = sm.add_constant(df[[${xList}]])
 
 # 4. Estimate Logistic Regression using maximum likelihood
 model = sm.Logit(Y, X)
-results = model.fit()
+results = model.fit(${clusterOpt.substring(2)})
 
 # 5. Display stats summary
 print(results.summary())`;
@@ -440,7 +450,7 @@ X = sm.add_constant(df[[${xList}]])
 
 # 4. Estimate Probit Model using maximum likelihood
 model = sm.Probit(Y, X)
-results = model.fit()
+results = model.fit(${clusterOpt.substring(2)})
 
 # 5. Display stats summary
 print(results.summary())`;
@@ -458,7 +468,7 @@ df = df.set_index(['${panelId}', '${timeId}'])
 # 3. Run Panel Fixed-Effects Model (entity_effects=True)
 # intercept should not be included if entity_effects=True and all indicators are resolved
 model = PanelOLS(df['${y}'], df[[${xList}]], entity_effects=True)
-results = model.fit(cov_type='clustered', cluster_entity=True)
+results = model.fit(${panelCov})
 
 # 4. Review Panel-Adjusted coefficient estimates
 print(results.summary)`;
@@ -474,7 +484,7 @@ df = df.set_index(['${panelId}', '${timeId}'])
 
 # 3. Run Panel Random-Effects Model
 model = RandomEffects(df['${y}'], df[[${xList}]])
-results = model.fit()
+results = model.fit(${panelCov})
 
 # 4. Show RE summary
 print(results.summary)`;
@@ -560,7 +570,7 @@ X = sm.add_constant(df[[${xList}]])
 
 # 4. Estimate Poisson Regression (count outcome, log link)
 model = sm.GLM(Y, X, family=sm.families.Poisson())
-results = model.fit()
+results = model.fit(${clusterOpt.substring(2)})
 
 # 5. Display stats summary
 print(results.summary())`;
@@ -578,8 +588,8 @@ Y = df['${y}']
 X = sm.add_constant(df[[${xList}]])
 
 # 4. Estimate Negative Binomial Regression (handles overdispersion vs Poisson)
-model = sm.GLM(Y, X, family=sm.families.NegativeBinomial())
-results = model.fit()
+model = sm.NegativeBinomial(Y, X)
+results = model.fit(${clusterOpt.substring(2)})
 
 # 5. Display stats summary
 print(results.summary())`;

@@ -97,7 +97,9 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType, yVar, xVars, 
         code += `\nprint(results.summary())`;
         return code;
       case 'fe':
-        const fitArgs = options?.cluster ? `cov_type='clustered', cluster_entity=True` : `cov_type='unadjusted'`;
+        const fitArgs = options?.cluster
+          ? `cov_type='clustered', clusters=df['${options.cluster}']`
+          : options?.robust ? `cov_type='robust'` : `cov_type='unadjusted'`;
         return `from linearmodels import PanelOLS\n\n# Entity and Time indices must be set\ndf = df.set_index(['${options?.entity}', '${options?.time}'])\nmodel = PanelOLS(df['${yVar}'], df[[${xVars.map(v => `'${v}'`).join(', ')}]], entity_effects=True)\nresults = model.fit(${fitArgs})\nprint(results)`;
       case 'quantile':
         const tauPy = options?.tau ?? 0.5;

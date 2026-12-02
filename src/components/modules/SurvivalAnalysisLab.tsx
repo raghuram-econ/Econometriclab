@@ -14,6 +14,7 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
+import CodeExportPanel from '../shared/CodeExportPanel';
 import { runCoxPH } from '../../services/apiClient';
 import { calculateKM } from '../../lib/econometrics/survival';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
@@ -65,6 +66,19 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
 
   // Cox Proportional Hazards (Python / lifelines) state
   const [coxCovars, setCoxCovars] = useState<string[]>([]);
+  const survivalFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
+  const kmFormulaR = groupVar && groupVar !== 'None' ? `Surv(${timeVar}, ${eventVar}) ~ ${groupVar}` : `Surv(${timeVar}, ${eventVar}) ~ 1`;
+  const kmCode = {
+    R: `library(survival)\ndata <- read.csv(file.choose())\nfit <- survfit(${kmFormulaR}, data = data)\nprint(fit)\nsummary(fit)$table`,
+    Stata: `import delimited "${survivalFile}", clear\nstset ${timeVar}, failure(${eventVar})\n${groupVar && groupVar !== 'None' ? `sts graph, by(${groupVar})\nsts list, by(${groupVar})` : 'sts graph\nsts list'}`,
+    Python: `import pandas as pd\nfrom lifelines import KaplanMeierFitter\ndf = pd.read_csv("${survivalFile}")\nkm = KaplanMeierFitter()\n${groupVar && groupVar !== 'None' ? `for label, group in df.groupby("${groupVar}"):\n    km.fit(group["${timeVar}"], event_observed=group["${eventVar}"], label=str(label))\n    print(label, "median survival:", km.median_survival_time_)` : `km.fit(df["${timeVar}"], event_observed=df["${eventVar}"], label="All")\nprint(km.median_survival_time_)\nprint(km.survival_function_)`}`,
+  };
+  const coxFormulaR = coxCovars.join(' + ') || '1';
+  const coxCode = {
+    R: `library(survival)\ndata <- read.csv(file.choose())\nmodel <- coxph(Surv(${timeVar}, ${eventVar}) ~ ${coxFormulaR}, data = data)\nsummary(model)`,
+    Stata: `import delimited "${survivalFile}", clear\nstset ${timeVar}, failure(${eventVar})\nstcox ${coxCovars.join(' ')}`,
+    Python: `# pip install lifelines\nimport pandas as pd\nfrom lifelines import CoxPHFitter\ndf = pd.read_csv("${survivalFile}")\nmodel = CoxPHFitter()\nmodel.fit(df[["${timeVar}", "${eventVar}", ${coxCovars.map(v => `"${v}"`).join(', ')}]].dropna(), duration_col="${timeVar}", event_col="${eventVar}")\nmodel.print_summary()`,
+  };
   const [coxResults, setCoxResults] = useState<any | null>(null);
   const [coxRunning, setCoxRunning] = useState<boolean>(false);
   const [coxError, setCoxError] = useState<string | null>(null);
@@ -483,6 +497,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
                   </div>
                 </div>
               </div>
+              <CodeExportPanel title="Kaplan–Meier Replication Code" code={kmCode} />
             </div>
           )}
 
@@ -576,6 +591,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
               <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 text-[11px] text-stone-600 font-serif leading-relaxed">
                 A hazard ratio above 1 means the covariate raises the instantaneous risk of the event (shorter survival); below 1 means it lowers the risk (longer survival). Significance markers: * p&lt;0.1, ** p&lt;0.05, *** p&lt;0.01.
               </div>
+              <CodeExportPanel title="Cox Proportional Hazards Replication Code" code={coxCode} />
             </div>
           )}
         </div>

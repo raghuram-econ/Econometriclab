@@ -9,6 +9,7 @@ import {
   PenalizedResult 
 } from '../../lib/econometrics/penalized';
 import ChartsPanel from '../shared/ChartsPanel';
+import CodeExportPanel from '../shared/CodeExportPanel';
 import { 
   Play, 
   FileText, 
@@ -56,6 +57,16 @@ export default function RegularizationLab() {
   const [optimalLambda, setOptimalLambda] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState<boolean>(false);
   const [coefficientPath, setCoefficientPath] = useState<any[] | null>(null);
+  const regularizationFile = currentDataset?.name?.toLowerCase().endsWith('.csv') ? currentDataset.name : 'dataset.csv';
+  const regularizationLambda = estimationResults?.lambda ?? lambdaVal;
+  const regularizationAlpha = method === 'ridge' ? 0 : method === 'lasso' ? 1 : alphaVal;
+  const regStataRhs = indepVars.join(' ');
+  const regPyCols = indepVars.map(v => `"${v}"`).join(', ');
+  const regularizationCode = {
+    R: `# install.packages("glmnet")\nlibrary(glmnet)\ndata <- read.csv(file.choose())\nX <- as.matrix(data[c(${indepVars.map(v => `"${v}"`).join(', ')})])\ny <- data$${depVar}\nfit <- glmnet(X, y, alpha = ${regularizationAlpha}, lambda = ${regularizationLambda}, standardize = ${method !== 'ridge' ? 'TRUE' : 'FALSE'})\ncoef(fit)`,
+    Stata: `import delimited "${regularizationFile}", clear\n${method === 'lasso' ? `lasso linear ${depVar} ${regStataRhs}, selection(cv)` : `elasticnet linear ${depVar} ${regStataRhs}, alpha(${regularizationAlpha}) selection(cv)`}\n* Stata selects lambda by cross-validation; its selected value may differ from the app's lambda ${regularizationLambda}.`,
+    Python: `import pandas as pd\nfrom sklearn.linear_model import ${method === 'ridge' ? 'Ridge' : method === 'lasso' ? 'Lasso' : 'ElasticNet'}\ndf = pd.read_csv("${regularizationFile}").dropna(subset=["${depVar}", ${regPyCols}])\nX = df[[${regPyCols}]]\ny = df["${depVar}"]\nmodel = ${method === 'ridge' ? `Ridge(alpha=${regularizationLambda})` : method === 'lasso' ? `Lasso(alpha=${regularizationLambda}, max_iter=100000)` : `ElasticNet(alpha=${regularizationLambda}, l1_ratio=${alphaVal}, max_iter=100000)`}\nmodel.fit(X, y)\nprint("Intercept:", model.intercept_)\nprint(pd.Series(model.coef_, index=X.columns))`,
+  };
 
   // Variable List from dataset
   const variableNames = useMemo(() => {
@@ -720,6 +731,7 @@ export default function RegularizationLab() {
                   coefficients={estimationResults.coefficients}
                 />
               </div>
+              <CodeExportPanel title={`${estimationResults.method} Replication Code`} code={regularizationCode} />
             </>
           ) : (
             /* Blank state waiting for estimation */

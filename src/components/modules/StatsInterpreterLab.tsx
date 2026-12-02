@@ -363,6 +363,12 @@ function StatsInterpreterLabComponent() {
   const [instruments, setInstruments] = useState<string[]>([]);
   const [treatedVar, setTreatedVar] = useState<string>('');
   const [postVar, setPostVar] = useState<string>('');
+  const [weightVar, setWeightVar] = useState<string>('');
+  const [eventVar, setEventVar] = useState<string>('');
+  const [quantileTau, setQuantileTau] = useState<number>(0.5);
+  const [leftCensorPoint, setLeftCensorPoint] = useState<number>(0);
+  const [factorCount, setFactorCount] = useState<number>(1);
+  const [arimaOrder, setArimaOrder] = useState<[number, number, number]>([1, 1, 1]);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -983,38 +989,153 @@ function StatsInterpreterLabComponent() {
   // Generate code export scripts
   const getReproducibleCode = (lang: 'R' | 'Stata' | 'Python'): string => {
     const y = depVar || 'y';
-    const xs = (indepVars?.length ?? 0) > 0 ? indepVars : ['x1', 'x2', 'x3'];
-    const safeFilePath = (currentDataset?.name || 'dataset.csv')
+    const xs = indepVars ?? [];
+    const candidateFilePath = (currentDataset?.name || 'dataset.csv')
       .replace(/^Uploaded:\s*/, '')
       .replace(/\\/g, '/');
+    const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'dataset.csv';
+    const missingSetting = analysisType === 'WLS' && !weightVar ? 'Choose the observation-weight variable.'
+      : analysisType === 'IV' && (!endogenousVar || !instruments.length) ? 'Choose an endogenous regressor and at least one instrument.'
+      : analysisType === 'DiD' && (!treatedVar || !postVar) ? 'Choose both the treated-group and post-period indicators.'
+      : analysisType === 'ANOVA' && !groupVar ? 'Choose the grouping variable.'
+      : analysisType === 'Two-way ANOVA' && (!factorAVar || !factorBVar) ? 'Choose both categorical factors.'
+      : analysisType === 't-test' && !groupVar ? 'Choose the two-group variable.'
+      : analysisType === 'Chi-square' && (!chiSquareRowVar || !chiSquareColumnVar) ? 'Choose both categorical variables.'
+      : analysisType === 'Cox PH' && !eventVar ? 'Choose the event indicator.'
+      : '';
+    const unsupported = lang === 'Stata'
+      ? `* ${missingSetting || `${analysisType} code export could not be generated. No substitute model was used.`}`
+      : `# ${missingSetting || `${analysisType} code export could not be generated. No substitute model was used.`}`;
+    const rhs = xs.length ? xs.join(' + ') : '1';
+    const stataRhs = xs.join(' ');
+    const pyCols = xs.map(x => `"${x}"`).join(', ');
+
+    if (analysisType === 'WLS' && weightVar) {
+      if (lang === 'R') return `data <- read.csv(file.choose())\nmodel <- lm(${y} ~ ${rhs}, data = data, weights = data$${weightVar})\nsummary(model)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nregress ${y} ${stataRhs} [aw=${weightVar}]`;
+      return `import pandas as pd\nimport statsmodels.api as sm\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${pyCols}]])\nmodel = sm.WLS(df["${y}"], X, weights=df["${weightVar}"]).fit()\nprint(model.summary())`;
+    }
+
+    if (analysisType === 'IV' && endogenousVar && instruments.length) {
+      const controls = xs.filter(x => x !== endogenousVar);
+      const rExog = controls.length ? ` + ${controls.join(' + ')}` : '';
+      const stataControls = controls.length ? ` ${controls.join(' ')}` : '';
+      const pyExog = controls.map(x => `"${x}"`).join(', ');
+      const pyInstruments = instruments.map(x => `"${x}"`).join(', ');
+      if (lang === 'R') return `# install.packages("AER")\nlibrary(AER)\ndata <- read.csv(file.choose())\nmodel <- ivreg(${y} ~ ${endogenousVar}${rExog} | ${controls.length ? `${controls.join(' + ')} + ` : ''}${instruments.join(' + ')}, data = data)\nsummary(model, diagnostics = TRUE)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nivregress 2sls ${y}${stataControls} (${endogenousVar} = ${instruments.join(' ')})\nestat firststage`;
+      return `import pandas as pd\nfrom linearmodels.iv import IV2SLS\ndf = pd.read_csv("${safeFilePath}")\nmodel = IV2SLS.from_formula("${y} ~ 1${controls.length ? ` + ${controls.join(' + ')}` : ''} + [${endogenousVar} ~ ${instruments.join(' + ')}]", data=df).fit()\nprint(model.summary)`;
+    }
+
+    if (analysisType === 'DiD' && treatedVar && postVar) {
+      const didControls = xs.filter(x => x !== treatedVar && x !== postVar);
+      const didRhs = didControls.join(' + ');
+      const didStataRhs = didControls.join(' ');
+      if (lang === 'R') return `data <- read.csv(file.choose())\nmodel <- lm(${y} ~ ${treatedVar} * ${postVar}${didRhs ? ` + ${didRhs}` : ''}, data = data)\nsummary(model)\n# The ${treatedVar}:${postVar} interaction is the DiD estimate.`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nregress ${y} i.${treatedVar}##i.${postVar}${didStataRhs ? ` ${didStataRhs}` : ''}\n* The treatment-by-post interaction is the DiD estimate.`;
+      return `import pandas as pd\nimport statsmodels.formula.api as smf\ndf = pd.read_csv("${safeFilePath}")\nmodel = smf.ols("${y} ~ C(${treatedVar}) * C(${postVar})${didRhs ? ` + ${didRhs}` : ''}", data=df).fit()\nprint(model.summary())`;
+    }
+
+    if (analysisType === 'ANOVA' && groupVar) {
+      if (lang === 'R') return `data <- read.csv(file.choose())\nmodel <- aov(${y} ~ factor(${groupVar}), data = data)\nsummary(model)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nanova ${y} ${groupVar}`;
+      return `import pandas as pd\nfrom statsmodels.formula.api import ols\nfrom statsmodels.stats.anova import anova_lm\ndf = pd.read_csv("${safeFilePath}")\nmodel = ols("${y} ~ C(${groupVar})", data=df).fit()\nprint(anova_lm(model, typ=2))`;
+    }
+
+    if (analysisType === 'Two-way ANOVA' && factorAVar && factorBVar) {
+      if (lang === 'R') return `# install.packages("car")\nlibrary(car)\ndata <- read.csv(file.choose())\nmodel <- lm(${y} ~ factor(${factorAVar}) * factor(${factorBVar}), data = data)\ncar::Anova(model, type = 2)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\n* Stata ANOVA uses its own sums-of-squares convention. Check Type II parity for unbalanced cells.\nanova ${y} ${factorAVar}##${factorBVar}`;
+      return `import pandas as pd\nfrom statsmodels.formula.api import ols\nfrom statsmodels.stats.anova import anova_lm\ndf = pd.read_csv("${safeFilePath}")\nmodel = ols("${y} ~ C(${factorAVar}) * C(${factorBVar})", data=df).fit()\nprint(anova_lm(model, typ=2))`;
+    }
+
+    if (analysisType === 't-test' && groupVar) {
+      if (lang === 'R') return `data <- read.csv(file.choose())\nt.test(${y} ~ ${groupVar}, data = data)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nttest ${y}, by(${groupVar}) unequal`;
+      return `import pandas as pd\nfrom scipy.stats import ttest_ind\ndf = pd.read_csv("${safeFilePath}")\ngroups = [g["${y}"].dropna().to_numpy() for _, g in df.groupby("${groupVar}")]\nif len(groups) != 2:\n    raise ValueError("Welch t-test needs exactly two groups")\nprint(ttest_ind(groups[0], groups[1], equal_var=False))`;
+    }
+
+    if (analysisType === 'Chi-square' && chiSquareRowVar && chiSquareColumnVar) {
+      if (lang === 'R') return `data <- read.csv(file.choose())\nchisq.test(table(data$${chiSquareRowVar}, data$${chiSquareColumnVar}), correct = FALSE)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\ntabulate ${chiSquareRowVar} ${chiSquareColumnVar}, chi2`;
+      return `import pandas as pd\nfrom scipy.stats import chi2_contingency\ndf = pd.read_csv("${safeFilePath}")\ntable = pd.crosstab(df["${chiSquareRowVar}"], df["${chiSquareColumnVar}"])\nprint(chi2_contingency(table, correction=False))`;
+    }
+
+    if (analysisType === 'Factor Analysis' && xs.length) {
+      if (lang === 'R') return `data <- read.csv(file.choose())\nX <- data[c(${xs.map(x => `"${x}"`).join(', ')})]\npca <- eigen(cor(X, use = "complete.obs"))\nord <- order(pca$values, decreasing = TRUE)\nvalues <- pca$values[ord]\nloadings <- pca$vectors[, ord, drop = FALSE]\nprint(values)\nprint(loadings)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\npca ${stataRhs}\nscreeplot\nestat loadings`;
+      return `import pandas as pd\nimport numpy as np\ndf = pd.read_csv("${safeFilePath}")\nX = df[[${pyCols}]].dropna()\nvalues, vectors = np.linalg.eigh(X.corr().to_numpy())\norder = np.argsort(values)[::-1]\nprint("Eigenvalues:", values[order])\nprint("Loadings:\\n", vectors[:, order])`;
+    }
+
+    if (analysisType === 'Tobit') {
+      if (lang === 'R') return `# install.packages("AER")\nlibrary(AER)\ndata <- read.csv(file.choose())\nmodel <- tobit(${y} ~ ${rhs}, left = ${leftCensorPoint}, data = data)\nsummary(model)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\ntobit ${y} ${stataRhs}, ll(${leftCensorPoint})`;
+      return `import numpy as np\nimport pandas as pd\nimport statsmodels.api as sm\nfrom scipy.optimize import minimize\nfrom scipy.stats import norm\ndf = pd.read_csv("${safeFilePath}").dropna(subset=["${y}", ${pyCols}])\nX = sm.add_constant(df[[${pyCols}]]).to_numpy()\ny = df["${y}"].to_numpy()\ncensored = y <= ${leftCensorPoint}\ndef neg_loglike(params):\n    beta, sigma = params[:-1], np.exp(params[-1])\n    mu = X @ beta\n    ll = norm.logpdf(y, loc=mu, scale=sigma)\n    ll[censored] = norm.logcdf((${leftCensorPoint} - mu[censored]) / sigma)\n    return -ll.sum()\nstart = np.r_[np.linalg.lstsq(X[~censored], y[~censored], rcond=None)[0], np.log(np.std(y[~censored]))]\nfit = minimize(neg_loglike, start, method="BFGS")\nprint(fit.message)\nprint("Coefficients:", fit.x[:-1])\nprint("Sigma:", np.exp(fit.x[-1]))`;
+    }
+
+    if (analysisType === 'Cox PH' && eventVar) {
+      if (lang === 'R') return `library(survival)\ndata <- read.csv(file.choose())\nmodel <- coxph(Surv(${y}, ${eventVar}) ~ ${rhs}, data = data)\nsummary(model)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nstset ${y}, failure(${eventVar})\nstcox ${stataRhs}`;
+      return `import pandas as pd\nfrom lifelines import CoxPHFitter\ndf = pd.read_csv("${safeFilePath}")\nmodel = CoxPHFitter()\nmodel.fit(df[["${y}", "${eventVar}", ${pyCols}]].dropna(), duration_col="${y}", event_col="${eventVar}")\nmodel.print_summary()`;
+    }
+
+    if (analysisType === 'Quantile') {
+      if (lang === 'R') return `# install.packages("quantreg")\nlibrary(quantreg)\ndata <- read.csv(file.choose())\nmodel <- rq(${y} ~ ${rhs}, tau = ${quantileTau}, data = data)\nsummary(model, se = "nid")`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\nqreg ${y} ${stataRhs}, quantile(${quantileTau})`;
+      return `import pandas as pd\nimport statsmodels.formula.api as smf\ndf = pd.read_csv("${safeFilePath}")\nmodel = smf.quantreg("${y} ~ ${rhs}", df).fit(q=${quantileTau})\nprint(model.summary())`;
+    }
+
+    if (analysisType === 'ARIMA') {
+      const [p, d, q] = arimaOrder;
+      if (lang === 'R') return `# install.packages("forecast")\nlibrary(forecast)\ndata <- read.csv(file.choose())\n${timeVar ? `data <- data[order(data[["${timeVar}"]), ]\n` : '# Rows must already be in chronological order.\n'}model <- Arima(data$${y}, order = c(${p}, ${d}, ${q}))\nsummary(model)\nforecast(model, h = 12)`;
+      if (lang === 'Stata') return `import delimited "${safeFilePath}", clear\n${timeVar ? `tsset ${timeVar}\n` : '* Declare/set the time variable before forecasting.\n'}arima ${y}, arima(${p},${d},${q})\npredict yhat, y\nlist ${y} yhat`;
+      return `import pandas as pd\nfrom statsmodels.tsa.arima.model import ARIMA\ndf = pd.read_csv("${safeFilePath}")\n${timeVar ? `df = df.sort_values("${timeVar}")\n` : '# Rows must already be in chronological order.\n'}model = ARIMA(df["${y}"], order=(${p}, ${d}, ${q})).fit()\nprint(model.summary())\nprint(model.get_forecast(steps=12).summary_frame())`;
+    }
     
     switch (lang) {
       case 'R':
-        if (analysisType === 'Panel FE') {
-          return `# R Script - Panel FE Regression\nlibrary(plm)\ndata <- read.csv("${safeFilePath}")\n\n# Fit Fixed-Effects model\nfe_model <- plm(${y} ~ ${xs.join(' + ')}, data = data, index = c("${entityVar || 'id'}", "${timeVar || 'time'}"), model = "within")\nsummary(fe_model)`;
+        if (analysisType === 'Panel FE' || analysisType === 'Panel RE') {
+          const panelModel = analysisType === 'Panel FE' ? 'within' : 'random';
+          return `# R Script - ${analysisType} Regression\nlibrary(plm)\ndata <- read.csv(file.choose())\n\nmodel <- plm(${y} ~ ${rhs}, data = data, index = c("${entityVar || 'id'}", "${timeVar || 'time'}"), model = "${panelModel}")\nsummary(model)`;
         }
-        if (analysisType === 'Logit') {
-          return `# R Script - Binary Logit Regression\ndata <- read.csv("${safeFilePath}")\nlogit_model <- glm(${y} ~ ${xs.join(' + ')}, data = data, family = binomial(link = "logit"))\nsummary(logit_model)`;
+        if (analysisType === 'Robust OLS') {
+          return `# R Script - OLS with HC3 robust standard errors\nlibrary(sandwich)\nlibrary(lmtest)\ndata <- read.csv(file.choose())\nmodel <- lm(${y} ~ ${rhs}, data = data)\ncoeftest(model, vcov = vcovHC(model, type = "HC3"))`;
         }
-        return `# R Script - OLS Regression\ndata <- read.csv("${safeFilePath}")\nols_model <- lm(${y} ~ ${xs.join(' + ')}, data = data)\nsummary(ols_model)`;
+        if (analysisType === 'Logit' || analysisType === 'Probit') {
+          const link = analysisType === 'Logit' ? 'logit' : 'probit';
+          return `# R Script - ${analysisType} Regression\ndata <- read.csv(file.choose())\nmodel <- glm(${y} ~ ${rhs}, data = data, family = binomial(link = "${link}"))\nsummary(model)`;
+        }
+        if (analysisType === 'Poisson') return `# R Script - Poisson Regression\ndata <- read.csv(file.choose())\nmodel <- glm(${y} ~ ${rhs}, data = data, family = poisson(link = "log"))\nsummary(model)`;
+        if (analysisType === 'OLS') return `# R Script - Ordinary Least Squares\ndata <- read.csv(file.choose())\nmodel <- lm(${y} ~ ${rhs}, data = data)\nsummary(model)`;
+        return unsupported;
       
       case 'Stata':
-        if (analysisType === 'Panel FE') {
-          return `* Stata Script - Panel FE Regression\nimport delimited "${safeFilePath}", clear\nxtset ${entityVar || 'id'} ${timeVar || 'time'}\nxtreg ${y} ${xs.join(' ')}, fe`;
+        if (analysisType === 'Panel FE' || analysisType === 'Panel RE') {
+          const panelModel = analysisType === 'Panel FE' ? 'fe' : 're';
+          return `* Stata Script - ${analysisType} Regression\nimport delimited "${safeFilePath}", clear\nxtset ${entityVar || 'id'} ${timeVar || 'time'}\nxtreg ${y} ${xs.join(' ')}, ${panelModel}`;
         }
-        if (analysisType === 'Logit') {
-          return `* Stata Script - Logistic Regression\nimport delimited "${safeFilePath}", clear\nlogit ${y} ${xs.join(' ')}`;
+        if (analysisType === 'Robust OLS') return `* Stata Script - OLS with HC3 robust standard errors\nimport delimited "${safeFilePath}", clear\nregress ${y} ${xs.join(' ')}, vce(hc3)`;
+        if (analysisType === 'Logit' || analysisType === 'Probit') {
+          const command = analysisType === 'Logit' ? 'logit' : 'probit';
+          return `* Stata Script - ${analysisType} Regression\nimport delimited "${safeFilePath}", clear\n${command} ${y} ${xs.join(' ')}`;
         }
-        return `* Stata Script - Linear Regression\nimport delimited "${safeFilePath}", clear\nregress ${y} ${xs.join(' ')}`;
+        if (analysisType === 'Poisson') return `* Stata Script - Poisson Regression\nimport delimited "${safeFilePath}", clear\npoisson ${y} ${xs.join(' ')}`;
+        if (analysisType === 'OLS') return `* Stata Script - Linear Regression\nimport delimited "${safeFilePath}", clear\nregress ${y} ${xs.join(' ')}`;
+        return unsupported;
 
       case 'Python':
-        if (analysisType === 'Panel FE') {
-          return `# Python Script - Panel FE\nimport pandas as pd\nfrom linearmodels.panel import PanelOLS\n\ndf = pd.read_csv("${safeFilePath}")\ndf = df.set_index(["${entityVar || 'id'}", "${timeVar || 'time'}"])\n\nmod = PanelOLS(df["${y}"], df[[${xs.map(x => `"${x}"`).join(', ')}]], entity_effects=True)\nres = mod.fit()\nprint(res.summary)`;
+        if (analysisType === 'Panel FE' || analysisType === 'Panel RE') {
+          const panelClass = analysisType === 'Panel FE' ? 'PanelOLS' : 'RandomEffects';
+          const effects = analysisType === 'Panel FE' ? ', entity_effects=True' : '';
+          return `# Python Script - ${analysisType}\nimport pandas as pd\nfrom linearmodels.panel import ${panelClass}\n\ndf = pd.read_csv("${safeFilePath}")\ndf = df.set_index(["${entityVar || 'id'}", "${timeVar || 'time'}"])\nmodel = ${panelClass}(df["${y}"], df[[${xs.map(x => `"${x}"`).join(', ')}]]${effects})\nresult = model.fit()\nprint(result.summary)`;
         }
-        if (analysisType === 'Logit') {
-          return `# Python Script - Logistic Regression\nimport pandas as pd\nimport statsmodels.api as sm\n\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${xs.map(x => `"${x}"`).join(', ')}]])\ny = df["${y}"]\n\nmodel = sm.Logit(y, X).fit()\nprint(model.summary())`;
+        if (analysisType === 'Robust OLS') return `# Python Script - OLS with HC3 robust standard errors\nimport pandas as pd\nimport statsmodels.api as sm\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${xs.map(x => `"${x}"`).join(', ')}]])\nmodel = sm.OLS(df["${y}"], X).fit(cov_type="HC3")\nprint(model.summary())`;
+        if (analysisType === 'Logit' || analysisType === 'Probit') {
+          const estimator = analysisType === 'Logit' ? 'Logit' : 'Probit';
+          return `# Python Script - ${analysisType} Regression\nimport pandas as pd\nimport statsmodels.api as sm\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${xs.map(x => `"${x}"`).join(', ')}]])\nmodel = sm.${estimator}(df["${y}"], X).fit()\nprint(model.summary())`;
         }
-        return `# Python Script - Ordinary Least Squares\nimport pandas as pd\nimport statsmodels.api as sm\n\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${xs.map(x => `"${x}"`).join(', ')}]])\ny = df["${y}"]\n\nmodel = sm.OLS(y, X).fit()\nprint(model.summary())`;
+        if (analysisType === 'Poisson') return `# Python Script - Poisson Regression\nimport pandas as pd\nimport statsmodels.api as sm\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${xs.map(x => `"${x}"`).join(', ')}]])\nmodel = sm.GLM(df["${y}"], X, family=sm.families.Poisson()).fit()\nprint(model.summary())`;
+        if (analysisType === 'OLS') return `# Python Script - Ordinary Least Squares\nimport pandas as pd\nimport statsmodels.api as sm\ndf = pd.read_csv("${safeFilePath}")\nX = sm.add_constant(df[[${xs.map(x => `"${x}"`).join(', ')}]])\nmodel = sm.OLS(df["${y}"], X).fit()\nprint(model.summary())`;
+        return unsupported;
     }
   };
 
@@ -1301,10 +1422,10 @@ function StatsInterpreterLabComponent() {
                     </select>
                   </div>
 
-                  {analysisType === 'ANOVA' && (
+                  {(analysisType === 'ANOVA' || analysisType === 't-test') && (
                     <div className="space-y-1.5 p-3 bg-violet-50 border border-violet-100 rounded-lg">
                       <label className="text-[10px] font-bold uppercase tracking-wider text-violet-700 font-mono block">
-                        Grouping Factor (categorical):
+                        {analysisType === 'ANOVA' ? 'Grouping Factor (categorical):' : 'Two-group variable:'}
                       </label>
                       <select
                         value={groupVar}
@@ -1316,7 +1437,7 @@ function StatsInterpreterLabComponent() {
                           <option key={v.name} value={v.name}>{v.name}</option>
                         ))}
                       </select>
-                      <p className="text-[10px] text-violet-700">Choose a numeric outcome and a grouping column with at least two groups. Assumptions are not tested by this calculation.</p>
+                      <p className="text-[10px] text-violet-700">Choose a numeric outcome and a grouping column with {analysisType === 'ANOVA' ? 'at least two groups' : 'exactly two groups'}.</p>
                     </div>
                   )}
 
@@ -1461,6 +1582,65 @@ function StatsInterpreterLabComponent() {
                             <option key={v.name} value={v.name}>{v.name}</option>
                           ))}
                         </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {analysisType === 'WLS' && (
+                    <div className="space-y-1.5 p-3 bg-violet-50 border border-violet-100 rounded-lg">
+                      <label className="text-[10px] font-bold uppercase text-violet-700 font-mono">Observation weight</label>
+                      <select value={weightVar} onChange={e => setWeightVar(e.target.value)} className="w-full text-xs border border-violet-200 rounded-lg p-2.5 bg-white font-mono">
+                        <option value="">-- Choose weight variable --</option>
+                        {(currentDataset?.variables ?? []).filter(v => v.name !== depVar).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+
+                  {analysisType === 'Cox PH' && (
+                    <div className="space-y-1.5 p-3 bg-violet-50 border border-violet-100 rounded-lg">
+                      <label className="text-[10px] font-bold uppercase text-violet-700 font-mono">Event indicator (0 = censored, 1 = event)</label>
+                      <select value={eventVar} onChange={e => setEventVar(e.target.value)} className="w-full text-xs border border-violet-200 rounded-lg p-2.5 bg-white font-mono">
+                        <option value="">-- Choose event variable --</option>
+                        {(currentDataset?.variables ?? []).filter(v => v.name !== depVar).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                      </select>
+                      <p className="text-[10px] text-violet-700">The dependent variable above is the survival duration.</p>
+                    </div>
+                  )}
+
+                  {analysisType === 'Tobit' && (
+                    <label className="flex items-center gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
+                      Left-censoring point
+                      <input type="number" value={leftCensorPoint} onChange={e => setLeftCensorPoint(Number(e.target.value))} className="ml-auto w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
+                    </label>
+                  )}
+
+                  {analysisType === 'Quantile' && (
+                    <label className="flex items-center gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
+                      Quantile (τ)
+                      <input type="number" min="0.01" max="0.99" step="0.05" value={quantileTau} onChange={e => setQuantileTau(Math.min(0.99, Math.max(0.01, Number(e.target.value))))} className="ml-auto w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
+                    </label>
+                  )}
+
+                  {analysisType === 'Factor Analysis' && (
+                    <label className="flex items-center gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
+                      Number of factors
+                      <input type="number" min="1" max={Math.max(1, indepVars.length)} step="1" value={factorCount} onChange={e => setFactorCount(Math.max(1, Number(e.target.value)))} className="ml-auto w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
+                    </label>
+                  )}
+
+                  {analysisType === 'ARIMA' && (
+                    <div className="space-y-2 p-3 bg-violet-50 border border-violet-100 rounded-lg">
+                      <label className="text-[10px] font-bold uppercase text-violet-700 font-mono">Time order and ARIMA(p,d,q)</label>
+                      <select value={timeVar} onChange={e => setTimeVar(e.target.value)} className="w-full text-xs border border-violet-200 rounded-lg p-2.5 bg-white font-mono">
+                        <option value="">Rows already sorted by time</option>
+                        {(currentDataset?.variables ?? []).map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
+                      </select>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(['p', 'd', 'q'] as const).map((part, index) => (
+                          <label key={part} className="text-[9px] font-bold uppercase text-violet-700 font-mono">{part}
+                            <input type="number" min="0" max="5" value={arimaOrder[index]} onChange={e => setArimaOrder(prev => prev.map((v, i) => i === index ? Math.max(0, Number(e.target.value)) : v) as [number, number, number])} className="mt-1 w-full text-xs border border-violet-200 rounded p-2 bg-white" />
+                          </label>
+                        ))}
                       </div>
                     </div>
                   )}

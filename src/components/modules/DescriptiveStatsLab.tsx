@@ -18,6 +18,7 @@ import {
 import { Dataset } from '../../types';
 import { VariableMetadata } from '../../hooks/useVariableMetadata';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
+import CodeExportPanel from '../shared/CodeExportPanel';
 import Chart from 'chart.js/auto';
 import { useStore } from '../../store/useStore';
 import {
@@ -82,6 +83,18 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
     }
     return { headers: [], rows: [] };
   }, [dataset, uploadedData]);
+
+  const descriptiveCode = useMemo(() => {
+    const vars = selectedVars.length ? selectedVars : headers.slice(0, 1);
+    const quoted = vars.map(v => `"${v}"`).join(', ');
+    const stataVars = vars.map(v => `\`${v.replace(/`/g, '')}'`).join(' ');
+    const pythonVars = vars.map(v => `"${v.replace(/"/g, '\\"')}"`).join(', ');
+    return {
+      R: `# Descriptive statistics and pairwise Pearson correlations\ndf <- read.csv(file.choose(), check.names = FALSE)\nvars <- c(${quoted})\nnum <- df[vars]\nnum <- data.frame(lapply(num, function(x) suppressWarnings(as.numeric(as.character(x)))))\nprint(summary(num))\nprint(sapply(num, sd, na.rm = TRUE))\nprint(cor(num, use = "pairwise.complete.obs"))\n${freqVar ? `print(prop.table(table(df[["${freqVar}"]], useNA = "ifany")))` : '# Select a categorical variable and use table(df[["variable"]]) for frequencies.'}`,
+      Stata: `* Descriptive statistics and pairwise Pearson correlations\nimport delimited "your_data.csv", clear\ndescribe ${stataVars}\nsummarize ${stataVars}, detail\npwcorr ${stataVars}, obs sig\n${freqVar ? `tabulate \`${freqVar.replace(/`/g, '')}', missing` : '* For categorical frequencies: tabulate variable, missing'}`,
+      Python: `# Descriptive statistics and pairwise Pearson correlations\nimport pandas as pd\ndf = pd.read_csv("your_data.csv")\nvars = [${pythonVars}]\nnum = df[vars].apply(pd.to_numeric, errors="coerce")\nprint(num.describe().T)\nprint("\nSkewness:\\n", num.skew())\nprint("\nExcess kurtosis:\\n", num.kurtosis())\nprint("\nPairwise correlations:\\n", num.corr())\n${freqVar ? `print(df["${freqVar}"].value_counts(dropna=False))\nprint(df["${freqVar}"].value_counts(dropna=False, normalize=True))` : '# For categorical frequencies: print(df["variable"].value_counts(dropna=False))'}`
+    };
+  }, [selectedVars, headers, freqVar]);
 
   // Map of column index by variable name
   const colIndexMap = useMemo(() => {
@@ -592,6 +605,10 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
           })}
         </div>
       </div>
+
+      {selectedVars.length > 0 && (
+        <CodeExportPanel title="Descriptive Statistics Replication Code" code={descriptiveCode} />
+      )}
 
       {/* SECTION 1: Summary Statistics Table */}
       {selectedVars.length > 0 && (

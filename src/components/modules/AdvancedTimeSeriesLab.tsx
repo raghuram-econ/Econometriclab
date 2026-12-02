@@ -16,6 +16,7 @@ import { generateMasterDataset } from '../../lib/dataGenerators';
 import { runJohansen, runCointegration, runGARCHPy } from '../../services/apiClient';
 import { runGARCH, runGrangerCausality, runVAR } from '../../lib/econometrics/arima';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
+import CodeExportPanel from '../shared/CodeExportPanel';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface AdvancedTimeSeriesLabProps {
@@ -119,6 +120,21 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
   const [cointError, setCointError] = useState<string | null>(null);
   const [engleResults, setEngleResults] = useState<any | null>(null);
   const [isEngleRunning, setIsEngleRunning] = useState<boolean>(false);
+
+  const tsFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
+  const tsVarsR = results?.type === 'var' ? `c("${results.varY1}", "${results.varY2}")` : `"${varY1}"`;
+  const tsVarsStata = results?.type === 'var' ? `${results.varY1} ${results.varY2}` : varY1;
+  const tsVarsPy = results?.type === 'var' ? `"${results.varY1}", "${results.varY2}"` : `"${varY1}"`;
+  const tsOrder = results?.lagOrder || 1;
+  const tsCode = results?.type === 'var' ? {
+    R: `# install.packages("vars")\nlibrary(vars)\ndata <- read.csv(file.choose())\nY <- data[${tsVarsR}]\nmodel <- VAR(Y, p = ${tsOrder}, type = "const")\nsummary(model)\nroots(model)`,
+    Stata: `import delimited "${tsFile}", clear\nvar ${tsVarsStata}, lags(1/${tsOrder})\nvarstable`,
+    Python: `import pandas as pd\nfrom statsmodels.tsa.api import VAR\ndf = pd.read_csv("${tsFile}")\nmodel = VAR(df[[${tsVarsPy}]].dropna()).fit(${tsOrder}, trend="c")\nprint(model.summary())\nprint("Stable:", model.is_stable())`,
+  } : {
+    R: `# install.packages("rugarch")\nlibrary(rugarch)\ndata <- read.csv(file.choose())\nspec <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0)), distribution.model = "norm")\nfit <- ugarchfit(spec, data = data$${varY1})\nshow(fit)`,
+    Stata: `import delimited "${tsFile}", clear\narch ${varY1}, arch(1) garch(1)`,
+    Python: `# pip install arch\nimport pandas as pd\nfrom arch import arch_model\ndf = pd.read_csv("${tsFile}")\nmodel = arch_model(df["${varY1}"].dropna(), mean="Constant", vol="GARCH", p=1, q=1, dist="normal")\nfit = model.fit(disp="off")\nprint(fit.summary())`,
+  };
 
   React.useEffect(() => {
     if (numericVariables.length > 1) {
@@ -774,6 +790,7 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                   </div>
                 </div>
               )}
+              <CodeExportPanel title={results.type === 'var' ? 'VAR Replication Code' : 'GARCH Replication Code'} code={tsCode} />
             </div>
           )}
 

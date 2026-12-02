@@ -14,6 +14,7 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
+import CodeExportPanel from '../shared/CodeExportPanel';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import * as math from 'mathjs';
 
@@ -300,6 +301,16 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
     }, 600);
   };
 
+  const pcaFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
+  const pcaVarsR = selectedVars.map(v => `"${v}"`).join(', ');
+  const pcaVarsStata = selectedVars.join(' ');
+  const pcaVarsPy = selectedVars.map(v => `"${v}"`).join(', ');
+  const pcaCode = {
+    R: `data <- read.csv(file.choose())\nX <- data[c(${pcaVarsR})]\nR <- cor(X, use = "complete.obs")\neig <- eigen(R)\nord <- order(eig$values, decreasing = TRUE)\nvalues <- eig$values[ord]\nloadings <- eig$vectors[, ord, drop = FALSE]\nprint(values)\nprint(loadings)\nprint(cumsum(values) / sum(values))`,
+    Stata: `import delimited "${pcaFile}", clear\npca ${pcaVarsStata}, correlation\nscreeplot`,
+    Python: `import pandas as pd\nimport numpy as np\ndf = pd.read_csv("${pcaFile}")\nX = df[[${pcaVarsPy}]].dropna()\nR = X.corr().to_numpy()\nvalues, vectors = np.linalg.eigh(R)\norder = np.argsort(values)[::-1]\nvalues = values[order]\nloadings = vectors[:, order]\nprint("Eigenvalues:", values)\nprint("Loadings:\\n", loadings)\nprint("Cumulative variance:", np.cumsum(values) / values.sum())`,
+  };
+
   return (
     <div id="factor-analysis-lab" className="max-w-5xl mx-auto px-4 py-8 space-y-8 animate-in fade-in duration-700">
       <ModuleIntroCard 
@@ -409,6 +420,7 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
                   </p>
                 </div>
               </div>
+              <CodeExportPanel title="PCA Replication Code" code={pcaCode} />
             </div>
           )}
 

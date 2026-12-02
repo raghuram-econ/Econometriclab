@@ -14,6 +14,7 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
+import CodeExportPanel from '../shared/CodeExportPanel';
 import { ResponsiveContainer, AreaChart as RecAreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import * as math from 'mathjs';
 import { estimateModel } from '../../lib/econometrics/estimators';
@@ -148,6 +149,15 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
   const [results, setResults] = useState<any | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'estimation' | 'att' | 'overlap' | 'balance'>('estimation');
+  const treatmentFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
+  const treatmentFormula = covariates.join(' + ') || '1';
+  const treatmentStataCovars = covariates.join(' ');
+  const treatmentPyCovars = covariates.map(v => `"${v}"`).join(', ');
+  const matchingCode = {
+    R: `# install.packages("MatchIt")\nlibrary(MatchIt)\ndata <- read.csv(file.choose())\ndata$${treatVar} <- as.integer(data$${treatVar} > 0.5)\nmatch_fit <- matchit(${treatVar} ~ ${treatmentFormula}, data = data, method = "nearest", distance = "glm", replace = TRUE)\nmatched <- match.data(match_fit)\natt_model <- lm(${outcomeVar} ~ ${treatVar}, data = matched, weights = weights)\nsummary(att_model)\nsummary(match_fit)`,
+    Stata: `* Install once: ssc install psmatch2\nimport delimited "${treatmentFile}", clear\ngen byte _treat = (${treatVar} > 0.5) if !missing(${treatVar})\npsmatch2 _treat ${treatmentStataCovars}, outcome(${outcomeVar}) neighbor(1) logit common\nreturn list`,
+    Python: `import pandas as pd\nimport statsmodels.api as sm\nfrom sklearn.neighbors import NearestNeighbors\ndf = pd.read_csv("${treatmentFile}").dropna(subset=["${treatVar}", "${outcomeVar}", ${treatmentPyCovars}]).copy()\ndf["_treat"] = (df["${treatVar}"] > 0.5).astype(int)\nX = sm.add_constant(df[[${treatmentPyCovars}]])\nps = sm.Logit(df["_treat"], X).fit(disp=False).predict(X).to_numpy()\ntreated = df["_treat"].to_numpy() == 1\ncontrols = ~treated\nmatcher = NearestNeighbors(n_neighbors=1).fit(ps[controls].reshape(-1, 1))\nindices = matcher.kneighbors(ps[treated].reshape(-1, 1), return_distance=False).ravel()\natt = (df.loc[treated, "${outcomeVar}"].to_numpy() - df.loc[controls, "${outcomeVar}"].to_numpy()[indices]).mean()\nprint("Nearest-neighbor matched ATT:", att)\nprint("Treated / control N:", treated.sum(), controls.sum())`,
+  };
 
   React.useEffect(() => {
     if (numericVariables.length > 2) {
@@ -499,6 +509,7 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
                   )}
                 </p>
               </div>
+              <CodeExportPanel title="Propensity-Score Matching Replication Code" code={matchingCode} />
             </div>
           )}
 

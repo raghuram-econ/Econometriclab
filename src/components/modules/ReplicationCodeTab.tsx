@@ -156,7 +156,10 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
   };
 
   const { yVar, xVars, modelType, options } = parseSpecification(activeRun);
-  const safeFilePath = (activeRun.filePath || 'dataset.csv').replace(/\\/g, '/');
+  const candidateFilePath = (activeRun.filePath || 'dataset.csv')
+    .replace(/^Uploaded:\s*/, '')
+    .replace(/\\/g, '/');
+  const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'dataset.csv';
 
   // Stata replication script builder
   const getStataReplicationCode = () => {
@@ -260,8 +263,9 @@ predict y_hat, y
 regress ${yVar} i.${treatment}##i.${timeVar} ${controls}
 
 * Method B: Official Stata DiD command (Stata 17+)
-* ssc install didregress (if needed)
-didregress (${yVar} ${controls}) (${treatment}), group(${treatment}) time(${timeVar})
+* Not generated: didregress requires a group/assignment-unit identifier.
+* The saved run has no separate group ID, so using ${treatment} as group() would be incorrect.
+* To run didregress, supply the actual unit/group ID and cluster at that level.
 `;
       } else if (causalType === 'iv') {
         const endogenous = options.ivEndogenous || 'endogenous_var';
@@ -423,7 +427,7 @@ library(lmtest)
     code += `
 # 2. Load Dataset (Ensure your dataset is in R's active working directory)
 # setwd("path/to/your/folder")
-df <- read.csv("${safeFilePath}")
+df <- read.csv(file.choose())
 
 `;
 
@@ -544,9 +548,10 @@ checkresiduals(arima_model)
 did_model <- lm(${yVar} ~ ${treatment} * ${timeVar} ${controls ? `+ ${controls}` : ''}, data = df)
 summary(did_model)
 
-# Method B: fixest (TWFE) with clustered SEs
+# Method B: two-way fixed effects. The saved run has no separate unit ID for
+# clustered inference, so this does not cluster by the binary treatment flag.
 library(fixest)
-did_twfe <- feols(${yVar} ~ i(${treatment}, ${timeVar}) ${controls ? `+ ${controls}` : ''} | ${treatment} + ${timeVar}, data = df, cluster = ~${treatment})
+did_twfe <- feols(${yVar} ~ ${treatment}:${timeVar}${controls ? ` + ${controls}` : ''} | ${treatment} + ${timeVar}, data = df)
 summary(did_twfe)
 `;
       } else if (causalType === 'iv') {
@@ -683,7 +688,10 @@ summary(tobit_model)
       } else {
         code += `library(MASS)
 # Fit Ordered Logistic Regression (polr)
-ol_model <- polr(factor(${yVar}) ~ ${controls}, data = df, Hess = TRUE)
+# Ensure the response's factor levels are in the intended low-to-high order
+# before estimation; ordered() preserves the current level order.
+df$${yVar} <- ordered(df$${yVar})
+ol_model <- polr(${yVar} ~ ${controls}, data = df, Hess = TRUE)
 summary(ol_model)
 `;
       }
