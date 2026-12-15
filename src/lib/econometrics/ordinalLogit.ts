@@ -214,7 +214,6 @@ export function estimateOrdinalLogit(
 
   let covariance: number[][] | null = null;
   try { covariance = invertHessian(hessian); } catch { covariance = null; }
-  const cutpoints = thresholds.map(value => value);
   const coefficients = predictors.map((variable, j) => {
     const estimate = theta[j]! / scales[j]!;
     const variance = covariance?.[j]?.[j];
@@ -223,6 +222,12 @@ export function estimateOrdinalLogit(
     const pValue = zStat == null ? null : 2 * (1 - jStat.normal.cdf(Math.abs(zStat), 0, 1));
     return { variable, estimate, stdError, zStat, pValue, oddsRatio: Math.exp(estimate) };
   });
+  // The likelihood is fit on centered/scaled predictors. Report thresholds on
+  // the original predictor scale, as R's MASS::polr and statsmodels OrderedModel
+  // do: eta_scaled = beta_raw * x - beta_raw * mean, so each threshold shifts
+  // by beta_raw * mean when the predictor is returned to its original scale.
+  const thresholdShift = coefficients.reduce((sum, coefficient, j) => sum + coefficient.estimate * means[j]!, 0);
+  const cutpoints = thresholds.map(value => value + thresholdShift);
   const averagePredictedProbabilities = categories.map((category, categoryNo) => {
     let sum = 0;
     for (const xi of x) {
