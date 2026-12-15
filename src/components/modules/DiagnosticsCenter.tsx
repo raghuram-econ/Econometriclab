@@ -93,7 +93,9 @@ function reconstructModelData(model: any, currentDataset: any): ReconResult {
       return { ok: false, reason: 'Insufficient observations in the loaded dataset to recompute this test.' };
     }
 
-    const refit = runOLS(filteredData, finalYVar, finalXVars, true, false, undefined, false, false);
+    // Recompute model diagnostics too. This also backfills VIFs for older
+    // saved model records that predate the single-regressor VIF fix.
+    const refit = runOLS(filteredData, finalYVar, finalXVars, true, false, undefined, false, true);
 
     // Validate: the refit must reproduce this model's stored n and R² before
     // we trust it as "the same data" the model was originally estimated on.
@@ -214,15 +216,14 @@ function computeGoldfeldQuandtTest(recon: ReconResult): HeteroTestResult {
 // eigenvalue) of the correlation matrix of the regressors (the same
 // standardization VIF already uses). Requires the reconstructed
 // per-observation regressor matrix, so it's only available when
-// reconstructModelData() succeeded; callers must fall back to a cruder
-// VIF-derived estimate otherwise (see conditionNumberFallback below), and
-// must not claim this fallback "calculates eigenvalues" since it doesn't.
+// reconstructModelData() succeeded.
 function computeConditionNumber(recon: ReconResult): number | null {
   if (!recon.ok) return null;
   const { filteredData, finalXVars } = recon;
   const k = finalXVars.length;
   const n = filteredData.length;
-  if (k < 2 || n < k + 2) return null;
+  if (k === 1) return 1;
+  if (k < 1 || n < k + 2) return null;
 
   const means = finalXVars.map(v => filteredData.reduce((s: number, row: any) => s + parseFloat(row[v]), 0) / n);
   const stds = finalXVars.map((v, j) => {
@@ -420,7 +421,6 @@ export function DiagnosticsCenter() {
 
   // Diagnostic calculations / extractions
   const coefs = model.results.coefficients || [];
-  const vifs = model.results.vifs || {};
   const dw = model.results.durbinWatson;
   const bpStat = model.results.breuschPaganStat;
   const bpP = model.results.breuschPaganPValue;
@@ -432,15 +432,14 @@ export function DiagnosticsCenter() {
   // saved model -- so we reconstruct it (with validation) from the dataset
   // currently loaded in the workspace. See reconstructModelData() above.
   const dataRecon = reconstructModelData(model, currentDataset);
+  const storedVifs = model.results.vifs || {};
+  const vifs = Object.keys(storedVifs).length > 0
+    ? storedVifs
+    : dataRecon.ok ? (dataRecon.refit.vifs || {}) : {};
 
-  // Condition number: use the real eigenvalue-based computation when the
-  // regressor matrix could be reconstructed; otherwise fall back to a
-  // clearly-labeled VIF-derived estimate (this fallback does NOT compute
-  // eigenvalues, and the UI text below must not claim it does).
+  // A condition number is reported only when computed from the actual
+  // reconstructed regressor matrix. VIF values alone do not identify it.
   const realConditionNumber = computeConditionNumber(dataRecon);
-  const maxVif = Object.values(vifs).length > 0 ? Math.max(...(Object.values(vifs) as number[])) : 1.0;
-  const conditionNumberFallback = Math.sqrt(maxVif) * 10;
-  const conditionNumber = realConditionNumber ?? conditionNumberFallback;
 
   // Breusch-Godfrey-type LM test (lag 1), computed from this model's stored
   // residuals: LM = (n-1) * R² of the auxiliary regression e_t on e_{t-1}.
@@ -685,7 +684,7 @@ export function DiagnosticsCenter() {
                       ) : (
                         <tr className="border-b border-slate-200">
                           <td colSpan={4} className="py-6 text-center text-slate-400 font-serif italic">
-                            No independent regressors evaluated. Run an OLS model first.
+                            VIF values are unavailable for this model. Run or re-run an OLS model with diagnostics enabled.
                           </td>
                         </tr>
                       )}
@@ -698,9 +697,9 @@ export function DiagnosticsCenter() {
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[#1a2744] font-mono">IV. Condition Number Audit</p>
                     <p className="text-xs text-slate-600 font-serif leading-relaxed">
                       {realConditionNumber !== null ? (
-                        <>The condition number is computed as the square root of the ratio of the largest to smallest eigenvalue of the standardized regressor correlation matrix. The computed condition number is <strong>{conditionNumber.toFixed(2)}</strong>. Values below 15 represent near-perfect orthogonality, confirming that standard errors are fully stable and unbiased by collinearity.</>
+                        <>The condition number is computed as the square root of the ratio of the largest to smallest eigenvalue of the standardized regressor correlation matrix. The computed condition number is <strong>{realConditionNumber.toFixed(2)}</strong>. Smaller values indicate less collinearity; use this as a diagnostic alongside VIF and the model context.</>
                       ) : (
-                        <>The regressor matrix behind this model could not be reconstructed from the currently loaded dataset, so this is a rule-of-thumb estimate derived from the maximum VIF above (not an eigenvalue computation): <strong>{conditionNumber.toFixed(2)}</strong>. Load the original dataset for this model to get an exact eigenvalue-based condition number instead.</>
+                        <>Not available: the matching regressor matrix could not be reconstructed from the currently loaded dataset. Load the original dataset for this model and rerun the diagnostic.</>
                       )}
                     </p>
                   </div>

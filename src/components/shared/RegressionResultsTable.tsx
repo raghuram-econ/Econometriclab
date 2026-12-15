@@ -37,7 +37,15 @@ export default function RegressionResultsTable({
   options: initialOptions = {}
 }: ResultsProps) {
   // Global Store integration
-  const { currentDataset, uiDensity, setUiDensity, entityId, timeId, addToast, addToRobustness } = useStore();
+  const { currentDataset, uiDensity, setUiDensity, entityId, timeId, addToast, addToRobustness, addToHistory } = useStore();
+
+  const normalizeSEChoice = (value?: string) => {
+    const normalized = (value || 'HC1').trim().toUpperCase();
+    if (normalized === 'CLASSICAL') return 'Classical';
+    if (normalized === 'NONE') return 'None';
+    if (normalized === 'CLUSTER') return 'Cluster';
+    return ['HC0', 'HC1', 'HC2', 'HC3'].includes(normalized) ? normalized : 'HC1';
+  };
 
   // Local state for tracking model specifications (up to 4)
   const [specs, setSpecs] = useState<any[]>([]);
@@ -48,7 +56,7 @@ export default function RegressionResultsTable({
   // States for the Add Specification Form
   const [newSpecXVars, setNewSpecXVars] = useState<string[]>([]);
   const [newSpecEstimator, setNewSpecEstimator] = useState<'ols' | 'fe' | 're'>('ols');
-  const [newSpecSeType, setNewSpecSeType] = useState<string>('hc1');
+  const [newSpecSeType, setNewSpecSeType] = useState<string>('HC1');
   const [newSpecClusterVar, setNewSpecClusterVar] = useState<string>('');
 
   // Track copy feedback
@@ -209,9 +217,10 @@ export default function RegressionResultsTable({
 
     const updatedSpecs = specs.map(spec => {
       if (spec.modelType === 'ols') {
-        const isRobust = newSeType !== 'None' && newSeType !== 'Classical';
-        const rType = (newSeType === 'Cluster' || newSeType === 'None' || newSeType === 'Classical') ? 'HC1' : newSeType;
-        const cVar = newSeType === 'Cluster' ? (spec.options?.clusterVar || entityId || 'id') : undefined;
+        const canonicalSeType = normalizeSEChoice(newSeType);
+        const isRobust = canonicalSeType !== 'None' && canonicalSeType !== 'Classical';
+        const rType = (canonicalSeType === 'Cluster' || canonicalSeType === 'None' || canonicalSeType === 'Classical') ? 'HC1' : canonicalSeType;
+        const cVar = canonicalSeType === 'Cluster' ? (spec.options?.clusterVar || entityId || 'id') : undefined;
 
         const newResults = runOLS(
           dataRows,
@@ -232,7 +241,7 @@ export default function RegressionResultsTable({
           options: {
             ...spec.options,
             robust: isRobust,
-            seType: newSeType,
+            seType: canonicalSeType,
             clusterVar: cVar
           }
         };
@@ -274,7 +283,7 @@ export default function RegressionResultsTable({
     setSpecs(updatedSpecs);
 
     if (touchedCount > 0) {
-      addToast('success', `Standard error correction successfully switched to ${newSeType.toUpperCase()} in-place.`);
+      addToast('success', `Standard error correction successfully switched to ${normalizeSEChoice(newSeType).toUpperCase()} in-place.`);
     } else if (skippedHcForPanel) {
       addToast('error', 'Panel FE only supports Classical or Clustered standard errors, not HC0-3 sandwich variants.');
     } else {
@@ -292,7 +301,7 @@ export default function RegressionResultsTable({
     const newestSpec = specs[specs.length - 1];
     setNewSpecXVars(newestSpec.xVariables || []);
     setNewSpecEstimator(newestSpec.modelType === 'ols' ? 'ols' : (newestSpec.modelType === 'panel_fe' ? 'fe' : 're'));
-    setNewSpecSeType(newestSpec.options?.seType || 'hc1');
+    setNewSpecSeType(normalizeSEChoice(newestSpec.options?.seType));
     setNewSpecClusterVar(newestSpec.options?.clusterVar || '');
     setShowAddModal(true);
   };
@@ -303,8 +312,9 @@ export default function RegressionResultsTable({
     const dataRows = currentDataset.data;
 
     let newResults: any;
-    const isRobust = newSpecSeType !== 'None' && newSpecSeType !== 'Classical';
-    const rType = newSpecSeType === 'Cluster' || newSpecSeType === 'None' || newSpecSeType === 'Classical' ? 'HC1' : newSpecSeType;
+    const canonicalSeType = normalizeSEChoice(newSpecSeType);
+    const isRobust = canonicalSeType !== 'None' && canonicalSeType !== 'Classical';
+    const rType = canonicalSeType === 'Cluster' || canonicalSeType === 'None' || canonicalSeType === 'Classical' ? 'HC1' : canonicalSeType;
 
     try {
       if (newSpecEstimator === 'fe') {
@@ -316,7 +326,7 @@ export default function RegressionResultsTable({
         const tId = timeId || 'year';
         newResults = runRandomEffects(dataRows, dependentVar, newSpecXVars, eId, tId);
       } else {
-        const cVar = newSpecSeType === 'Cluster' ? (newSpecClusterVar || entityId || 'id') : undefined;
+        const cVar = canonicalSeType === 'Cluster' ? (newSpecClusterVar || entityId || 'id') : undefined;
         newResults = runOLS(
           dataRows,
           dependentVar,
@@ -341,12 +351,31 @@ export default function RegressionResultsTable({
           xVariables: newSpecXVars,
           options: {
             robust: isRobust,
-            clusterVar: newSpecSeType === 'Cluster' ? newSpecClusterVar : undefined,
-            seType: newSpecSeType
+            clusterVar: canonicalSeType === 'Cluster' ? newSpecClusterVar : undefined,
+            seType: canonicalSeType
           },
           modelType: newSpecEstimator === 'ols' ? 'ols' : (newSpecEstimator === 'fe' ? 'panel_fe' : 'panel_re')
         }
       ]);
+
+      // Comparison-table specifications otherwise remain local to this
+      // component, so Diagnostics Center can only see the first model. Save
+      // appended OLS variants into shared model history as well.
+      if (newSpecEstimator === 'ols') {
+        const specification = `${dependentVar} ~ ${newSpecXVars.join(' + ')} (OLS)`;
+        const historyItem = {
+          id: Math.random().toString(36).slice(2, 11),
+          timestamp: new Date().toISOString(),
+          module: 'OLS' as const,
+          specification,
+          results: newResults,
+          filePath: currentDataset?.name?.replace(/^Uploaded:\s*/, '')
+        };
+        void addToHistory(historyItem).catch((error: any) => {
+          console.error('Failed to save comparison model to diagnostics history:', error);
+          addToast('info', 'Model estimated, but cloud history could not be saved.');
+        });
+      }
 
       setShowAddModal(false);
       addToast('success', `Estimated and appended Model (${nextColNum}) directly into comparison matrix.`);
@@ -711,14 +740,14 @@ export default function RegressionResultsTable({
             </label>
             <select
               className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold text-slate-700 focus:bg-white outline-none transition-all"
-              value={currentNewestSpec?.options?.seType || 'hc1'}
+              value={normalizeSEChoice(currentNewestSpec?.options?.seType || initialOptions?.seType)}
               onChange={(e) => handleSETypeChange(e.target.value)}
             >
               <option value="Classical">Classical (Homoskedastic)</option>
-              <option value="hc0">Robust (HC0 / Huber-White)</option>
-              <option value="hc1">Robust (HC1 / Stata default)</option>
-              <option value="hc2">Robust (HC2 / Biased-corrected)</option>
-              <option value="hc3">Robust (HC3 / Jackknife equiv)</option>
+              <option value="HC0">Robust (HC0 / Huber-White)</option>
+              <option value="HC1">Robust (HC1 / Stata default)</option>
+              <option value="HC2">Robust (HC2 / Biased-corrected)</option>
+              <option value="HC3">Robust (HC3 / Jackknife equiv)</option>
               {entityId && <option value="Cluster">Clustered SE (by {entityId})</option>}
             </select>
           </div>
@@ -1291,9 +1320,9 @@ export default function RegressionResultsTable({
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold text-slate-700 outline-none"
                     >
                       <option value="Classical">Classical</option>
-                      <option value="hc1">Robust (HC1)</option>
-                      <option value="hc2">Robust (HC2)</option>
-                      <option value="hc3">Robust (HC3)</option>
+                      <option value="HC1">Robust (HC1)</option>
+                      <option value="HC2">Robust (HC2)</option>
+                      <option value="HC3">Robust (HC3)</option>
                       {entityId && <option value="Cluster">Clustered</option>}
                     </select>
                   </div>

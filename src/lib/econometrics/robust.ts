@@ -39,20 +39,26 @@ export function computeRobustCovariance(
   X: number[][],
   XtX_inv: number[][],
   residuals: number[],
-  type: 'HC0' | 'HC1' | 'HC2' | 'HC3' | 'NW'
+  type: 'HC0' | 'HC1' | 'HC2' | 'HC3' | 'NW' | 'hc0' | 'hc1' | 'hc2' | 'hc3' | 'nw'
 ): number[][] {
   if (!X || X.length === 0 || !X[0]) return [];
+  // UI options may arrive with lowercase values; canonicalize at this
+  // boundary so unsupported casing cannot silently produce a zero matrix.
+  const normalizedType = type.toUpperCase();
+  if (!['HC0', 'HC1', 'HC2', 'HC3', 'NW'].includes(normalizedType)) {
+    throw new Error(`Unsupported robust covariance estimator: ${String(type)}`);
+  }
   const n = X.length;
   const k = X[0].length;
 
   // Initialize central sandwich matrix S (k x k)
   const S: number[][] = Array(k).fill(0).map(() => Array(k).fill(0));
 
-  if (type === 'HC0' || type === 'HC1' || type === 'HC2' || type === 'HC3') {
-    const h = (type === 'HC2' || type === 'HC3') ? getHatDiagonal(X, XtX_inv) : [];
+  if (normalizedType === 'HC0' || normalizedType === 'HC1' || normalizedType === 'HC2' || normalizedType === 'HC3') {
+    const h = (normalizedType === 'HC2' || normalizedType === 'HC3') ? getHatDiagonal(X, XtX_inv) : [];
     
     // Degrees of freedom correction for HC1
-    const dfCorrection = type === 'HC1' ? n / (n - k) : 1;
+    const dfCorrection = normalizedType === 'HC1' ? n / (n - k) : 1;
 
     for (let i = 0; i < n; i++) {
       const xi = X[i];
@@ -60,10 +66,10 @@ export function computeRobustCovariance(
       const residualVal = residuals[i] ?? 0;
       let eiSq = residualVal * residualVal;
       
-      if (type === 'HC2') {
+      if (normalizedType === 'HC2') {
         const hi = h[i] ?? 0;
         eiSq = eiSq / (1 - hi);
-      } else if (type === 'HC3') {
+      } else if (normalizedType === 'HC3') {
         const hi = h[i] ?? 0;
         eiSq = eiSq / Math.pow(1 - hi, 2);
       }
@@ -79,7 +85,7 @@ export function computeRobustCovariance(
         }
       }
     }
-  } else if (type === 'NW') {
+  } else if (normalizedType === 'NW') {
     // Newey-West HAC Covariance
     // Determine bandwidth (standard rule of thumb: L = floor(4 * (n / 100)^(2/9)))
     const L = Math.max(1, Math.floor(4 * Math.pow(n / 100, 2 / 9)));

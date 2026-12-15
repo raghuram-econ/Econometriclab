@@ -274,8 +274,13 @@ export function runOLS(
     varCov = math.multiply(XtX_inv, sigmaSquared) as any;
   }
 
-  // Calculate VIF for each regressor (if > 1 regressor)
+  // A single-regressor model has VIF = 1 by definition: the auxiliary
+  // regression has no other regressors, so R² = 0. Returning it explicitly
+  // lets Diagnostics Center show the valid result instead of an empty table.
   const vifs: { [key: string]: number } = {};
+  if (calculateDiagnostics && finalXVars.length === 1 && finalXVars[0]) {
+    vifs[finalXVars[0]] = 1;
+  }
   if (calculateDiagnostics && finalXVars.length > 1) {
     finalXVars.forEach(v => {
       const otherX = finalXVars.filter(ox => ox !== v);
