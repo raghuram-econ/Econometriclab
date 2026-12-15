@@ -232,8 +232,9 @@ export function estimateOrdinalLogit(
     let sum = 0;
     for (const xi of x) {
       const eta = xi.reduce((total, value, j) => total + value * theta[j]!, 0);
-      const lower = categoryNo === 0 ? 0 : logistic(cutpoints[categoryNo - 1]! - eta);
-      const upper = categoryNo === categoryCount - 1 ? 1 : logistic(cutpoints[categoryNo]! - eta);
+      // Predictions use the standardized-scale thresholds with standardized X.
+      const lower = categoryNo === 0 ? 0 : logistic(thresholds[categoryNo - 1]! - eta);
+      const upper = categoryNo === categoryCount - 1 ? 1 : logistic(thresholds[categoryNo]! - eta);
       sum += Math.max(0, upper - lower);
     }
     return { category, probability: sum / n };

@@ -38,6 +38,11 @@ describe('cross-software reference checks: Chi-square and Ordered Logit', () => 
     expect(coefficient.stdError).toBeCloseTo(0.0577740264, 5);
     expect(result.cutpoints[0]).toBeCloseTo(-0.58057109, 5);
     expect(result.cutpoints[1]).toBeCloseTo(0.91220437, 5);
+    expect(result.averagePredictedProbabilities.map(row => row.probability)).toEqual([
+      expect.closeTo(0.4067551220, 5),
+      expect.closeTo(0.2533706784, 5),
+      expect.closeTo(0.3398741996, 5),
+    ]);
     expect(result.logLikelihood).toBeCloseTo(-523.1105521048, 5);
     expect(result.aic).toBeCloseTo(1052.2211042096, 5);
     expect(result.bic).toBeCloseTo(1065.4118931752, 5);
