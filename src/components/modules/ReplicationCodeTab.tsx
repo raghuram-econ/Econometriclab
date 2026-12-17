@@ -129,21 +129,24 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
       }
     } else if (moduleLower === 'limited') {
       modelType = 'limited';
-      const match = spec.match(/^([A-Z]+)\s+Model:\s*(.+?)\s*~\s*(.+)$/i);
-      if (match) {
-        options.limitedType = (match[1] ?? '').toLowerCase();
-        yVar = (match[2] ?? '').trim();
-        xVars = (match[3] ?? '').split('+').map(x => x.trim());
+      const orderedMatch = spec.match(/^Proportional-Odds Ordered Logit:\s*(.+?)\s*~\s*(.+)$/i);
+      if (orderedMatch) {
+        options.limitedType = 'ordered';
+        yVar = (orderedMatch[1] ?? '').trim();
+        xVars = (orderedMatch[2] ?? '').split('+').map(x => x.trim()).filter(Boolean);
       } else {
-        const parts = spec.split('~');
-        if (parts.length === 2) {
-          yVar = (parts[0] ?? '').replace(/^[A-Z]+\s+Model:\s*/i, '').trim();
-          xVars = (parts[1] ?? '').split('+').map(x => x.trim());
+        const match = spec.match(/^(LOGIT|PROBIT|TOBIT(?:\s+TYPE\s+I)?)(?:\s+Model)?(?:\s*\([^)]*\))?:\s*(.+?)\s*~\s*(.+)$/i);
+        if (match) {
+          options.limitedType = (match[1] ?? '').toLowerCase().startsWith('tobit') ? 'tobit' : (match[1] ?? '').toLowerCase();
+          yVar = (match[2] ?? '').trim();
+          xVars = (match[3] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+        } else {
+          options.unsupportedModuleType = `limited-dependent specification: ${spec}`;
         }
       }
     } else if (moduleLower) {
       // Unrecognized module type -- don't silently mislabel it as OLS.
-      console.warn(`ReplicationCodeTab: unsupported module type "${item.module}", falling back to a generic OLS placeholder.`);
+      console.warn(`ReplicationCodeTab: no export template for module "${item.module}".`);
       options.unsupportedModuleType = item.module;
       const parts = spec.split('~');
       if (parts.length === 2) {
@@ -178,17 +181,12 @@ import delimited "${safeFilePath}", clear
 `;
 
     if (options.unsupportedModuleType) {
-      code += `* ####################################################################
-* WARNING: Unsupported model type "${options.unsupportedModuleType}"
-* This module does not yet have a dedicated replication template.
-* The snippet below is a generic OLS placeholder ONLY and does NOT
-* reflect the actual estimator used to produce this model's results.
-* ####################################################################
-
+      code += `* EXPORT NOT AVAILABLE
+* No Stata template is mapped to the "${options.unsupportedModuleType}" module.
+* No estimator has been substituted. Add and validate a dedicated Stata template
+* before using this analysis as a replication script.
 `;
-    }
-
-    if (modelType === 'ols') {
+    } else if (modelType === 'ols') {
       code += `* 2. Ordinary Least Squares Estimation
 * Dependent Variable: ${yVar}
 * Independent Variables: ${xVars.join(', ')}
@@ -407,7 +405,10 @@ required_packages <- c("sandwich", "lmtest", "ggplot2", "dplyr"`;
         code += `, "plm"`;
       }
     } else if (modelType === 'limited') {
-      code += `, "AER", "MASS", "mfx"`;
+      const limitedType = options.limitedType || 'logit';
+      if (limitedType === 'ordered') code += `, "ordinal"`;
+      else if (limitedType === 'tobit') code += `, "AER"`;
+      else if (limitedType === 'logit' || limitedType === 'probit') code += `, "mfx"`;
     }
 
     code += `)
@@ -432,18 +433,12 @@ df <- read.csv(file.choose())
 `;
 
     if (options.unsupportedModuleType) {
-      code += `# ############################################################
-# WARNING: Unsupported model type "${options.unsupportedModuleType}"
-# This module does not yet have a dedicated replication template.
-# The snippet below is a generic OLS placeholder ONLY and does NOT
-# reflect the actual model that was estimated. Please write the
-# R code for this specification manually.
-# ############################################################
-
+      code += `# EXPORT NOT AVAILABLE
+# No R template is mapped to the "${options.unsupportedModuleType}" module.
+# No estimator has been substituted. Add and validate a dedicated R template
+# before using this analysis as a replication script.
 `;
-    }
-
-    if (modelType === 'ols') {
+    } else if (modelType === 'ols') {
       code += `# 3. Ordinary Least Squares Estimation
 # Dependent Variable: ${yVar}
 # Independent Variables: ${xVars.join(', ')}
@@ -685,6 +680,16 @@ probitmfx(${yVar} ~ ${controls}, data = df)
 tobit_model <- tobit(${yVar} ~ ${controls}, left = ${cutoff}, data = df)
 summary(tobit_model)
 `;
+      } else if (type === 'ordered') {
+        code += `library(ordinal)
+# Keep the response categories in their numeric low-to-high order.
+df$${yVar} <- ordered(df$${yVar}, levels = sort(unique(df$${yVar})))
+ordered_model <- clm(${yVar} ~ ${controls}, data = df, link = "logit")
+summary(ordered_model)
+AIC(ordered_model)
+BIC(ordered_model)
+logLik(ordered_model)
+`;
       } else {
         code += `library(MASS)
 # Fit Ordered Logistic Regression (polr)
@@ -701,6 +706,7 @@ summary(ol_model)
     return code;
   };
 
+  const isExportSupported = !options.unsupportedModuleType;
   const activeScript = lang === 'stata' ? getStataReplicationCode() : getRReplicationCode();
   const filename = lang === 'stata' ? 'replicate_analysis.do' : 'replicate_analysis.R';
 
@@ -728,10 +734,16 @@ summary(ol_model)
         <div className="space-y-1">
           <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Replication Standard Operating Procedure</h4>
           <p className="text-[11px] text-slate-500 leading-relaxed font-serif">
-            This panel yields functional replication scripts containing the identical specifications of your active run. 
-            Download the files or copy the code block to construct standard journal-compliant empirical baselines.
+            Export availability depends on the estimator. Each template still needs comparison with the app result using the same data and options.
           </p>
         </div>
+      </div>
+
+      <div className={`rounded-lg border px-3 py-2 text-[11px] ${isExportSupported ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-red-200 bg-red-50 text-red-800'}`} role="status">
+        <strong>{isExportSupported ? 'Template available · result matching not yet certified' : 'Export unavailable for this analysis'}</strong>
+        <span className="ml-1">{isExportSupported
+          ? 'Run the script on the same CSV and compare its output with this model run.'
+          : `No ${lang === 'r' ? 'R' : 'Stata'} estimator template is mapped to “${options.unsupportedModuleType}”. The app will not substitute OLS.`}</span>
       </div>
 
       {/* Language Toggle */}
@@ -769,15 +781,17 @@ summary(ol_model)
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopy}
+              disabled={!isExportSupported}
               className="p-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-all"
-              title="Copy code"
+              title={isExportSupported ? 'Copy code' : 'Export unavailable for this estimator'}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
             <button
               onClick={handleDownload}
+              disabled={!isExportSupported}
               className="p-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-all"
-              title="Download script"
+              title={isExportSupported ? 'Download script' : 'Export unavailable for this estimator'}
             >
               <FileDown className="w-3.5 h-3.5" />
             </button>
