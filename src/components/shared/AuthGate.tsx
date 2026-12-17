@@ -157,7 +157,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             The Research Workbench for Graduate Economics.
           </h1>
           <p className="text-slate-400 text-base mb-8 max-w-md">
-            Built for MA, MPhil & PhD Scholars. Run live econometric models,
+            Built for MA Economics students. Run live econometric models,
             get AI-powered interpretations, and generate research-ready
             citations — all in your browser.
           </p>
