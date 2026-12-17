@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   GraduationCap,
   Sparkles,
-  PenTool,
   Zap,
   Clock,
   ChevronRight,
@@ -153,7 +152,6 @@ export default function ScholarDashboard({ onNavigate }: ScholarDashboardProps) 
         const mock = [
           { id: '1', topic: 'IS-LM model and monetary policy transmission', moduleName: 'Professor Desk', timestamp: '2 hours ago' },
           { id: '2', topic: 'Keynesian vs Monetarist view on inflation', moduleName: 'Academic Lab', timestamp: 'Yesterday' },
-          { id: '3', topic: 'Cobb-Douglas Euler Theorem Proof', moduleName: 'Teacher Mode', timestamp: '2 days ago' }
         ];
         setActivities(mock);
       }
@@ -178,14 +176,6 @@ export default function ScholarDashboard({ onNavigate }: ScholarDashboardProps) 
       icon: Sparkles,
       color: 'bg-blue-50 text-blue-700 border-blue-100',
       iconBg: 'bg-blue-100'
-    },
-    {
-      id: 'teacher-mode',
-      title: 'Teacher Mode',
-      description: 'Submit your essays for strict supportive feedback and model answers.',
-      icon: PenTool,
-      color: 'bg-rose-50 text-rose-700 border-rose-100',
-      iconBg: 'bg-rose-100'
     },
     {
       id: 'lab-partner',

@@ -152,7 +152,6 @@ export type ModuleTab =
   | 'lab-partner'
   | 'academic-lab'
   | 'stats-interpreter'
-  | 'teacher-mode'
   | 'templates'
   | 'data' 
   | 'ols' 

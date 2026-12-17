@@ -23,7 +23,6 @@ const AcademicLab = React.lazy(() => import('./components/modules/AcademicLab'))
 const ProfessorDesk = React.lazy(() => import('./components/modules/ProfessorDesk'));
 const LabPartner = React.lazy(() => import('./components/modules/LabPartner'));
 const StatsInterpreterLab = React.lazy(() => import('./components/modules/StatsInterpreterLab'));
-const TeacherMode = React.lazy(() => import('./components/modules/TeacherMode'));
 const AboutResearch = React.lazy(() => import('./components/modules/AboutResearch'));
 const NumericalAccuracy = React.lazy(() => import('./components/modules/NumericalAccuracy').then(m => ({ default: m.NumericalAccuracy })));
 const DataUploadLab = React.lazy(() => import('./components/modules/DataUploadLab'));
@@ -257,13 +256,12 @@ export default function App() {
         const moduleMap: Record<number, ModuleTab> = {
           1: 'dashboard',
           2: 'professor-desk',
-          3: 'teacher-mode',
-          4: 'data-upload',
-          5: 'data',
-          6: 'ols',
-          7: 'regularization',
-          8: 'fe',
-          9: 'quiz'
+          3: 'data-upload',
+          4: 'data',
+          5: 'ols',
+          6: 'regularization',
+          7: 'fe',
+          8: 'quiz'
         };
         const targetModule = moduleMap[num];
         if (targetModule) {
@@ -696,7 +694,6 @@ export default function App() {
       <AcademicLab initialQuestion={dashboardSharedQuestion} onClearInitialQuestion={() => setDashboardSharedQuestion('')} />
     ),
     'stats-interpreter': () => <StatsInterpreterLab />,
-    'teacher-mode': () => <TeacherMode />,
     'templates': () => <Templates onSelect={loadTemplateData} />,
     'data-upload': () => <DataUploadLab />,
     'variable-view': () => <VariableView dataset={currentDataset} variableMetadata={variableMetadata} onApplyMetadata={handleApplyMetadata} />,

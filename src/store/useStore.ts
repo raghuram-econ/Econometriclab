@@ -95,13 +95,6 @@ export interface LabPartnerMessage {
   text: string;
 }
 
-export interface TeacherModeStateData {
-  questionPrompt: string;
-  studentAnswer: string;
-  level: string;
-  output: string | null;
-}
-
 export interface AcademicLabStateData {
   topicOrUnit: string;
   mode: string;
@@ -129,7 +122,6 @@ interface GlobalState {
   professorDeskMessages: Message[];
   labPartnerMessages: LabPartnerMessage[];
   academicLabState: AcademicLabStateData;
-  teacherModeState: TeacherModeStateData;
   entityId: string;
   timeId: string;
   dependentVar: string;
@@ -162,6 +154,8 @@ const initialAiEnabled = (() => {
 })();
 
 const savedState = loadAutosave();
+const availableModule = (module: unknown): ModuleTab =>
+  module === 'teacher-mode' ? 'dashboard' : (typeof module === 'string' ? module as ModuleTab : 'dashboard');
 if (!isChatHistorySavingEnabled()) {
   delete savedState.professorDeskMessages;
   delete savedState.labPartnerMessages;
@@ -194,7 +188,7 @@ let state: GlobalState = {
   appMode: initialAppMode,
   currentDataset: null,
   history: [],
-  activeModule: savedState.activeModule || 'dashboard',
+  activeModule: availableModule(savedState.activeModule),
   researchQuestion: {
     outcome: '',
     explanatory: '',
@@ -244,12 +238,6 @@ let state: GlobalState = {
   academicLabState: savedState.academicLabState || {
     topicOrUnit: '',
     mode: 'Topic Overview',
-    output: null
-  },
-  teacherModeState: savedState.teacherModeState || {
-    questionPrompt: '',
-    studentAnswer: '',
-    level: 'MA / UGC-NET',
     output: null
   },
   entityId: savedState.entityId || '',
@@ -372,7 +360,7 @@ subscribeToAuth(async (user) => {
           dependentVar: saved.dependentVar !== undefined ? saved.dependentVar : (workspace.dependentVar || state.dependentVar),
           regressors: saved.regressors !== undefined ? saved.regressors : (workspace.regressors || state.regressors),
           modelType: saved.modelType !== undefined ? saved.modelType : (workspace.modelType || state.modelType),
-          activeModule: userHasNavigated ? state.activeModule : (saved.activeModule || workspace.activeModule || state.activeModule),
+          activeModule: userHasNavigated ? state.activeModule : availableModule(saved.activeModule || workspace.activeModule || state.activeModule),
           uiDensity: saved.uiDensity || state.uiDensity,
           isHydrated: true,
         };
@@ -385,7 +373,7 @@ subscribeToAuth(async (user) => {
           dependentVar: saved.dependentVar !== undefined ? saved.dependentVar : state.dependentVar,
           regressors: saved.regressors !== undefined ? saved.regressors : state.regressors,
           modelType: saved.modelType !== undefined ? saved.modelType : state.modelType,
-          activeModule: userHasNavigated ? state.activeModule : (saved.activeModule || state.activeModule),
+          activeModule: userHasNavigated ? state.activeModule : availableModule(saved.activeModule || state.activeModule),
           uiDensity: saved.uiDensity || state.uiDensity,
           isHydrated: true,
         };
@@ -711,11 +699,6 @@ export function useStore() {
       notify();
       saveAutosaveField('academicLabState', state.academicLabState);
     },
-    setTeacherModeState: (teacherState: Partial<TeacherModeStateData>) => {
-      state.teacherModeState = { ...state.teacherModeState, ...teacherState };
-      notify();
-      saveAutosaveField('teacherModeState', state.teacherModeState);
-    }
   }), []);
 
   return useMemo(() => ({

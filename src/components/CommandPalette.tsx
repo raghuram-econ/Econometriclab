@@ -21,7 +21,6 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'dashboard', label: 'Dashboard / Home', description: 'Go to your main Scholar or Research desk', category: 'General' },
   { id: 'professor-desk', label: 'Professor Desk', description: 'Ask a serious Economics question or clarify concept', category: 'Scholar Desk' },
   { id: 'stats-interpreter', label: 'R & SPSS Interpreter', description: 'Paste and interpret statistical software outputs', category: 'Scholar Desk' },
-  { id: 'teacher-mode', label: 'Essay Coach (Teacher Mode)', description: 'Submit essays for supportive feedback & model answers', category: 'Scholar Desk' },
   { id: 'data-upload', label: 'Data Upload', description: 'Upload CSV, Excel or SPSS files for analysis', category: 'Prep' },
   { id: 'variable-view', label: 'Variable View (SPSS)', description: 'View and edit variable labels, types, and values', category: 'Prep' },
   { id: 'descriptive-stats', label: 'Descriptive Statistics Lab', description: 'Summary statistics, skewness, kurtosis, and correlation matrices', category: 'Prep' },

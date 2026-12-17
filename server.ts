@@ -1,4 +1,4 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -1371,76 +1371,6 @@ Level: MA/UGC-NET Economics`;
     } catch (error: any) {
       if (error?.status !== 429 && !error?.message?.includes('429')) console.error("Academic Lab Error:", error);
       res.status(500).json({ error: error.message || "Failed to generate topic synthesis" });
-    }
-  });
-
-  app.post("/api/gemini/teacher-mode", async (req, res) => {
-    try {
-      const { questionPrompt, studentAnswer, level = "MA / UGC-NET" } = req.body;
-      if (!questionPrompt || !studentAnswer) {
-        return res.status(400).json({ error: "questionPrompt and studentAnswer parameters are required" });
-      }
-
-      const ai = getGeminiClient();
-
-      const systemInstruction = `You are a strict but highly supportive and coaching-oriented Economics Professor grading essay answers for the ${level} exam.
-Evaluate the student's answer against rigorous economic standards: theoretical definition depth, logical consistency, correctness, mathematical/algebraic clarity, and empirical accuracy. The renderer does not support LaTeX -- write all math using Unicode notation (e.g., "∂Y/∂K", "α + β = 1", "K·(∂Y/∂K) + L·(∂Y/∂L) = rY"), never $...$, $$...$$, or \frac{}{} style LaTeX commands.
-
-You MUST analyze the inputs and generate a structured JSON feedback report that conforms precisely to the requested schema. Do not output any markdown codeblock headers like \`\`\`json, output only raw valid JSON.
-
-JSON SCHEMA:
-{
-  "verdict": "A concise overall evaluation (2-3 sentences) summarizing the student's level of understanding, praise for outstanding logic, and the biggest content or modeling deficit.",
-  "strengths": [
-    "List of 3 to 6 distinct strengths found in their definitions, rationale, application, or layout."
-  ],
-  "improvements": [
-    "List of 3 to 6 actionable improvements needed (e.g., missing assumptions, wrong diagram description, weak empirical support, algebraic typos)."
-  ],
-  "modelAnswerSnippets": [
-    "1 or 2 perfect model sentences/bullet points illustrating how to state core mathematical models or definitions accurately to score full marks."
-  ]
-}
-`;
-
-      const prompt = `QUESTION PROMPT: ${questionPrompt}
-STUDENT ANSWER FOR EVALUATION: ${studentAnswer}
-EXAM TARGET: ${level}`;
-
-      const response = await generateContentWithFallbackAndRetry(ai, {
-        model: "deepseek-v4-pro",
-        contents: prompt,
-        config: {
-          systemInstruction,
-          temperature: 0.2,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              verdict: { type: Type.STRING },
-              strengths: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              improvements: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              modelAnswerSnippets: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              }
-            },
-            required: ["verdict", "strengths", "improvements", "modelAnswerSnippets"]
-          }
-        }
-      });
-
-      const data = JSON.parse(response.text.trim());
-      res.json(data);
-    } catch (error: any) {
-      if (error?.status !== 429 && !error?.message?.includes('429')) console.error("Teacher Mode Error:", error);
-      res.status(500).json({ error: error.message || "Failed to analyze student essay" });
     }
   });
 

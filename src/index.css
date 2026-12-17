@@ -74,7 +74,7 @@
     display: none !important;
   }
   
-  body, #root, main, #academic-lab, #teacher-mode, #report-builder, #manuscript-builder {
+  body, #root, main, #academic-lab, #report-builder, #manuscript-builder {
     background: white !important;
     color: black !important;
     margin: 0 !important;

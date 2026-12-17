@@ -25,13 +25,12 @@ export function ShortcutsHelpModal({ isOpen, onClose }: ShortcutsHelpModalProps)
       items: [
         { keys: [isMac ? '⌥' : 'Alt', '1'], desc: 'Scholar Dashboard', icon: Compass },
         { keys: [isMac ? '⌥' : 'Alt', '2'], desc: 'Professor Desk (Economics Tutor)', icon: BookOpen },
-        { keys: [isMac ? '⌥' : 'Alt', '3'], desc: 'Essay Coach (Teacher Mode)' },
-        { keys: [isMac ? '⌥' : 'Alt', '4'], desc: 'Data Upload Lab' },
-        { keys: [isMac ? '⌥' : 'Alt', '5'], desc: 'Data & Exploratory Analysis', icon: Database },
-        { keys: [isMac ? '⌥' : 'Alt', '6'], desc: 'Linear Models (OLS)', icon: BarChart2 },
-        { keys: [isMac ? '⌥' : 'Alt', '7'], desc: 'Regularization (LASSO/Ridge)' },
-        { keys: [isMac ? '⌥' : 'Alt', '8'], desc: 'Panel Data (FE/RE)' },
-        { keys: [isMac ? '⌥' : 'Alt', '9'], desc: 'Empirical Quiz Corner' }
+        { keys: [isMac ? '⌥' : 'Alt', '3'], desc: 'Data Upload Lab' },
+        { keys: [isMac ? '⌥' : 'Alt', '4'], desc: 'Data & Exploratory Analysis', icon: Database },
+        { keys: [isMac ? '⌥' : 'Alt', '5'], desc: 'Linear Models (OLS)', icon: BarChart2 },
+        { keys: [isMac ? '⌥' : 'Alt', '6'], desc: 'Regularization (LASSO/Ridge)' },
+        { keys: [isMac ? '⌥' : 'Alt', '7'], desc: 'Panel Data (FE/RE)' },
+        { keys: [isMac ? '⌥' : 'Alt', '8'], desc: 'Empirical Quiz Corner' }
       ]
     }
   ];

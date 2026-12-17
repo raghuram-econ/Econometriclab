@@ -65,71 +65,6 @@ function getLocalAcademicLabSynthesis(topicOrUnit: string, mode: string): string
   return `### 📊 Topic Analysis: ${topicOrUnit}\n\nThis synthesis mode (${mode}) provides a complete analytical framework for the requested UGC-NET economics unit.`;
 }
 
-function getLocalTeacherModeFeedback(questionPrompt: string, studentAnswer: string, level: string): TeacherFeedback {
-  const ans = studentAnswer.toLowerCase();
-  
-  const strengths: string[] = [];
-  const improvements: string[] = [];
-  const modelAnswerSnippets: string[] = [];
-
-  if (studentAnswer.length > 300) {
-    strengths.push("Excellent structural elaboration and detailed analytical coverage.");
-  } else {
-    strengths.push("The response is direct and attempts to answer the central prompt.");
-  }
-
-  if (ans.includes("equilibrium") || ans.includes("optimal") || ans.includes("marginal")) {
-    strengths.push("Good command of foundational marginalist optimization vocabulary.");
-  }
-  if (ans.includes("$") || ans.includes("\\")) {
-    strengths.push("Strong inclusion of formal mathematical notations to represent economic equations.");
-  } else {
-    strengths.push("Attempts to explain core concepts in prose to build intuitive understanding.");
-  }
-
-  if (strengths.length < 3) {
-    strengths.push("Demonstrates a solid basic understanding of the theoretical concepts.");
-    strengths.push("The logical progression of arguments is clear.");
-  }
-
-  if (studentAnswer.length < 200) {
-    improvements.push("At the MA / UGC-NET level, answers require significantly greater depth and rigorous development of subpoints.");
-  }
-  if (!ans.includes("$") && !ans.includes("\\")) {
-    improvements.push("Lacks formal mathematical definitions. Incorporate LaTeX equations (e.g., $Y = C + I + G$) to secure high scores.");
-  }
-  if (!ans.includes("india") && !ans.includes("rbi") && !ans.includes("policy")) {
-    improvements.push("Missing empirical context. Support your theoretical arguments with recent Indian policy episodes or institutional frameworks.");
-  }
-  if (!ans.includes("assumption") && !ans.includes("assume")) {
-    improvements.push("Specify the underlying assumptions of the model (such as wage-price flexibility or perfect information) before drawing conclusions.");
-  }
-
-  if (improvements.length < 3) {
-    improvements.push("Could enrich the essay by discussing the transition from short-run to long-run equilibrium dynamics.");
-    improvements.push("Consider contrastively referencing alternative schools of thought (e.g., Monetarists vs. New Keynesians).");
-  }
-
-  if (ans.includes("ols") || ans.includes("regression") || ans.includes("econometric")) {
-    modelAnswerSnippets.push("Under the classical assumptions, OLS estimators are Best Linear Unbiased Estimators (BLUE), represented by: $$\\hat{\\beta} = (X'X)^{-1} X'Y \\quad \\text{with} \\quad \\text{Var}(\\hat{\\beta}) = \\sigma^2 (X'X)^{-1}$$");
-  } else if (ans.includes("solow") || ans.includes("growth")) {
-    modelAnswerSnippets.push("The fundamental capital accumulation equation in the Solow-Swan model is expressed as: $$\\dot{k} = s f(k) - (n + g + \\delta) k$$ where $s$ is the savings rate, and $(n+g+\\delta)$ is the effective depreciation rate.");
-  } else {
-    modelAnswerSnippets.push("The equilibrium condition in the goods market is modeled as: $$Y = C(Y - T) + I(r) + G$$ where consumption $C$ is a function of disposable income, and investment $I$ depends negatively on the real interest rate.");
-  }
-
-  const verdict = studentAnswer.length < 200
-    ? "Your answer captures the basic conceptual definition but lacks the academic depth, formal mathematical proofs, and empirical context required at the MA/UGC-NET level."
-    : "Good analytical structure with solid conceptual coverage. The explanation would be significantly strengthened by introducing formal mathematical constraints and recent policy examples from the Indian context.";
-
-  return {
-    verdict,
-    strengths,
-    improvements,
-    modelAnswerSnippets
-  };
-}
-
 function getLocalModelInterpretation(
   moduleName: string,
   specification: string,
@@ -431,34 +366,6 @@ export async function synthesizeAcademicLab(topicOrUnit: string, mode: string) {
   } catch (error: any) {
     if (error?.status !== 429 && !error?.message?.includes('429')) console.error("Academic Lab Live API Error (using high-fidelity local fallback):", error);
     return getLocalAcademicLabSynthesis(topicOrUnit, mode);
-  }
-}
-
-export interface TeacherFeedback {
-  verdict: string;
-  strengths: string[];
-  improvements: string[];
-  modelAnswerSnippets: string[];
-}
-
-export async function gradeTeacherMode(questionPrompt: string, studentAnswer: string, level: string = "MA / UGC-NET"): Promise<TeacherFeedback> {
-  try {
-    const headers = await getAuthHeaders();
-    const response = await fetch("/api/gemini/teacher-mode", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ questionPrompt, studentAnswer, level }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || `Server returned status ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error: any) {
-    if (error?.status !== 429 && !error?.message?.includes('429')) console.error("Teacher Mode Live API Error (using high-fidelity local fallback):", error);
-    return getLocalTeacherModeFeedback(questionPrompt, studentAnswer, level);
   }
 }
 

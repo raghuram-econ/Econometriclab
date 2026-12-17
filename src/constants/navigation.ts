@@ -3,7 +3,6 @@ export const NAV_TABS = {
   PROFESSOR_DESK: 'professor-desk',
   LAB_PARTNER: 'lab-partner',
   STATS_INTERPRETER: 'stats-interpreter',
-  TEACHER_MODE: 'teacher-mode',
   TEMPLATES: 'templates',
   DATA: 'data',
   OLS: 'ols',
