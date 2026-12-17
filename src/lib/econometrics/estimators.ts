@@ -362,9 +362,12 @@ export function estimateModel(
     const rSquared = 1 - rss / tss;
     const adjRSquared = includeIntercept ? 1 - (rss / (n - k)) / (tss / (n - 1)) : 1 - (rss / (n - k)) / (tss / n);
     const rmse = Math.sqrt(rss / (n - k));
-    const aic = n * Math.log(rss / n) + 2 * k;
-    const bic = n * Math.log(rss / n) + k * Math.log(n);
     const logLikelihood = -(n / 2) * (1 + Math.log(2 * Math.PI) + Math.log(rss / n));
+    // Use the full Gaussian likelihood convention used by base R AIC(lm),
+    // counting estimable regression coefficients and the residual variance.
+    const informationCriterionParameters = qrRes.activeIndices.length + 1;
+    const aic = -2 * logLikelihood + 2 * informationCriterionParameters;
+    const bic = -2 * logLikelihood + Math.log(n) * informationCriterionParameters;
 
     const fNumeratorDf = includeIntercept ? k - 1 : k;
     const fDenominatorDf = n - k;

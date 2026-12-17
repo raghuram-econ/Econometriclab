@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import Papa from 'papaparse';
 import { estimateModel } from '../estimators';
+import { runOLS } from '../ols';
 import { runQuantileRegression } from '../quantile';
 
 const FIXTURES_DIR = path.join(process.cwd(), 'src/lib/econometrics/__tests__/fixtures');
@@ -35,6 +36,17 @@ describe('Econometrics Golden Fixtures', () => {
     
     // Classic OLS
     const resClassic = estimateModel('OLS', { data, yVar: f.depvar, xVars });
+    // Full Gaussian AIC/BIC (including the estimated residual variance),
+    // matching base R AIC(lm). Reference values derived from statsmodels llf
+    // with the same explicit parameter-count convention.
+    expect(resClassic.aic).toBeCloseTo(235.2348696169566, 8);
+    expect(resClassic.bic).toBeCloseTo(241.415579394, 8);
+
+    // The OLS Lab's direct runOLS path must report the same criteria.
+    const labResult = runOLS(data, f.depvar, xVars, true, false, undefined, false, false);
+    expect(labResult.aic).toBeCloseTo(235.2348696169566, 8);
+    expect(labResult.bic).toBeCloseTo(241.415579394, 8);
+
     Object.entries(f.classic).forEach(([varName, val]: [string, any]) => {
       const coef = resClassic.coefficients.find(c => c.variable === (varName === 'const' ? 'Intercept' : varName));
       if (!coef) throw new Error(`Missing coefficient for ${varName}`);

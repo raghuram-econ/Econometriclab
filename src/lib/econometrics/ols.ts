@@ -208,11 +208,13 @@ export function runOLS(
     ? 1 - (rss / (n - k)) / (tss / (n - 1))
     : 1 - (rss / (n - k)) / (tss / n);
   const rmse = Math.sqrt(rss / (n - k));
-  const aic = n * Math.log(rss / n) + 2 * k;
-  const bic = n * Math.log(rss / n) + k * Math.log(n);
-
-  // Log Likelihood (Assuming normal errors)
+  // Maximum Gaussian log likelihood, including its normalizing constant.
   const logLikelihood = -(n / 2) * (1 + Math.log(2 * Math.PI) + Math.log(rss / n));
+  // Match base R AIC(lm) and the full-likelihood information criterion:
+  // count the estimable regression coefficients plus the residual variance.
+  const informationCriterionParameters = qrRes.activeIndices.length + 1;
+  const aic = -2 * logLikelihood + 2 * informationCriterionParameters;
+  const bic = -2 * logLikelihood + Math.log(n) * informationCriterionParameters;
 
   // F-Statistic for Joint Significance
   const fNumeratorDf = includeIntercept ? k - 1 : k;
