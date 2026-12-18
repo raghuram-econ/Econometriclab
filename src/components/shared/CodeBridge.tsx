@@ -3,6 +3,7 @@ import { Terminal, Copy, Check } from 'lucide-react';
 import { cn, copyTextToClipboard } from '../../lib/utils';
 import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
+import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 interface CodeBridgeProps {
@@ -18,27 +19,33 @@ interface CodeBridgeProps {
     orders?: [number, number, number];
     seType?: 'HC0' | 'HC1' | 'HC2' | 'HC3';
     tau?: number;
+    quantileSe?: string;
+    bootstrapReps?: number;
+    seed?: number;
+    missingCodes?: number[];
   };
 }
 
 export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelType, yVar: inputYVar, xVars: inputXVars, filePath, options: inputOptions }) => {
   const [copied, setCopied] = React.useState<string | null>(null);
-  const candidateFilePath = (filePath || 'dataset.csv')
-    .replace(/^Uploaded:\s*/, '')
-    .replace(/\\/g, '/');
-  const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'dataset.csv';
-  const analysisSpec = createCanonicalAnalysisSpec({
+  const rawSpec = createCanonicalAnalysisSpec({
     module: inputModelType,
     family: inputModelType,
     estimator: inputModelType,
     outcome: inputYVar,
     predictors: inputXVars,
-    datasetPath: safeFilePath,
-    robust: inputOptions?.robust,
-    correction: inputOptions?.seType,
+    datasetPath: filePath || 'dataset.csv',
+    robust: inputModelType === 'quantile' ? undefined : inputOptions?.robust,
+    correction: inputModelType === 'quantile' ? undefined : inputOptions?.seType,
     clusterVar: inputOptions?.cluster,
     options: inputOptions,
   });
+  const safeFilePath = rawSpec.dataset.format === 'csv' && rawSpec.dataset.path
+    ? rawSpec.dataset.path
+    : 'dataset.csv';
+  const analysisSpec = safeFilePath === rawSpec.dataset.path
+    ? rawSpec
+    : { ...rawSpec, dataset: { path: safeFilePath, format: 'csv' as const } };
   const modelType = analysisSpec.family as CodeBridgeProps['modelType'];
   const yVar = analysisSpec.outcome;
   const xVars = analysisSpec.predictors;
@@ -68,8 +75,7 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
         if (options?.cluster) feCmd += ` vce(cluster ${options.cluster})`;
         return feCmd;
       case 'quantile':
-        const tauStata = options?.tau ?? 0.5;
-        return `qreg ${yVar} ${xVars.join(' ')}, quantile(${tauStata})\nbsqreg ${yVar} ${xVars.join(' ')}, quantile(${tauStata}) reps(200)`;
+        return '';
       case 'arima':
         const [p, d, q] = options?.orders || [1, 1, 1];
         return `arima ${yVar}, arima(${p},${d},${q})`;
@@ -86,8 +92,7 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
         const vcovArg = options?.cluster ? `, vcov = ~${options.cluster}` : `, vcov = "iid"`;
         return `library(fixest)\nfe_model <- feols(${yVar} ~ ${xVars.join(' + ')} | ${options?.entity}, data = df${vcovArg})`;
       case 'quantile':
-        const tauR = options?.tau ?? 0.5;
-        return `library(quantreg)\nqr_model <- rq(${yVar} ~ ${xVars.join(' + ')}, tau = ${tauR}, data = df)\nsummary(qr_model, se = "boot")`;
+        return '';
       case 'arima':
         const [p, d, q] = options?.orders || [1, 1, 1];
         return `library(forecast)\narima_model <- Arima(df$${yVar}, order = c(${p},${d},${q}))`;
@@ -106,9 +111,7 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
           : options?.robust ? `cov_type='robust'` : `cov_type='unadjusted'`;
         return `from linearmodels import PanelOLS\n\n# Entity and Time indices must be set\ndf = df.set_index(['${options?.entity}', '${options?.time}'])\nmodel = PanelOLS(df['${yVar}'], df[[${xVars.map(v => `'${v}'`).join(', ')}]], entity_effects=True)\nresults = model.fit(${fitArgs})\nprint(results)`;
       case 'quantile':
-        const tauPy = options?.tau ?? 0.5;
-        const xListQ = xVars.map(v => `'${v}'`).join(', ');
-        return `import statsmodels.formula.api as smf\n\nmodel = smf.quantreg('${yVar} ~ ${xVars.join(' + ')}', df)\nresults = model.fit(q=${tauPy})\nprint(results.summary())`;
+        return '';
       case 'arima':
         const [p, d, q] = options?.orders || [1, 1, 1];
         return `from statsmodels.tsa.arima.model import ARIMA\n\nmodel = ARIMA(df['${yVar}'], order=(${p}, ${d}, ${q}))\nresults = model.fit()\nprint(results.summary())`;
@@ -117,9 +120,21 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
     }
   };
 
-  const stataCode = modelType === 'ols' ? generateOlsReplicationCode(analysisSpec, 'stata') : `import delimited "${safeFilePath}", clear\n\n${getStataCode()}`;
-  const rCode = modelType === 'ols' ? generateOlsReplicationCode(analysisSpec, 'r') : `df <- read.csv(file.choose(), check.names = FALSE)\ndata <- df\n\n${getRCode()}`;
-  const pythonCode = modelType === 'ols' ? generateOlsReplicationCode(analysisSpec, 'python') : `import pandas as pd\ndf = pd.read_csv("${safeFilePath}")\n\n${getPythonCode()}`;
+  const stataCode = modelType === 'ols'
+    ? generateOlsReplicationCode(analysisSpec, 'stata')
+    : modelType === 'quantile'
+      ? generateQuantileReplicationCode(analysisSpec, 'stata')
+      : `import delimited "${safeFilePath}", clear\n\n${getStataCode()}`;
+  const rCode = modelType === 'ols'
+    ? generateOlsReplicationCode(analysisSpec, 'r')
+    : modelType === 'quantile'
+      ? generateQuantileReplicationCode(analysisSpec, 'r')
+      : `df <- read.csv(file.choose(), check.names = FALSE)\ndata <- df\n\n${getRCode()}`;
+  const pythonCode = modelType === 'ols'
+    ? generateOlsReplicationCode(analysisSpec, 'python')
+    : modelType === 'quantile'
+      ? generateQuantileReplicationCode(analysisSpec, 'python')
+      : `import pandas as pd\ndf = pd.read_csv("${safeFilePath}")\n\n${getPythonCode()}`;
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
