@@ -5,6 +5,7 @@ import { ReplicationCodeAgent } from '../shared/ReplicationCodeAgent';
 import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
+import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -74,13 +75,19 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
       const isRE = spec.toUpperCase().startsWith('RE');
       const isPooled = spec.toUpperCase().startsWith('POOLED');
       options.panelType = isRE ? 're' : (isPooled ? 'pooled' : 'fe');
+      if (isRE) {
+        options.includeHausman = true;
+      }
 
-      const match = spec.match(/^[A-Z]+\s+Model:\s*(.+?)\s*~\s*(.+?)\s*\((Entity:\s*(.+?),\s*Time:\s*(.+?))\)/i);
+      const match = spec.match(/^[A-Z]+\s+Model:\s*(.+?)\s*~\s*(.+?)\s*\((Entity:\s*([^,)]+),\s*Time:\s*([^,)]+)(?:,\s*Clustered SE by\s*([^)]+))?)\)/i);
       if (match) {
         yVar = (match[1] ?? '').trim();
-        xVars = (match[2] ?? '').split('+').map(x => x.trim());
+        xVars = (match[2] ?? '').split('+').map(x => x.trim()).filter(Boolean);
         options.entity = (match[4] ?? '').trim();
         options.time = (match[5] ?? '').trim();
+        if (match[6]) {
+          options.cluster = match[6].trim();
+        }
       } else {
         const parts = spec.split('~');
         if (parts.length === 2) {
@@ -94,6 +101,20 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
           options.time = item.results.timeVar || 'year';
         }
       }
+      if (item.results) {
+        options.robust = !!item.results.robust || !!item.results.isRobust;
+        options.cluster = options.cluster || item.results.clusterVar;
+        options.seType = item.results.robustType || item.results.seType;
+        options.missingCodes = item.results.missingCodes;
+        if (item.results.timeEffects !== undefined) {
+          options.timeEffects = !!item.results.timeEffects;
+        }
+        if (item.results.includeHausman !== undefined) {
+          options.includeHausman = !!item.results.includeHausman;
+        }
+      }
+      if (!options.entity || options.entity === 'N/A') options.entity = 'id';
+      if (!options.time || options.time === 'N/A') options.time = 'year';
     } else if (moduleLower === 'arima') {
       modelType = 'arima';
       options.specText = spec;
@@ -175,7 +196,13 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
     ? parsedOptions.limitedType || 'logit'
     : modelType === 'causal'
       ? parsedOptions.causalType || 'did'
-      : modelType;
+      : modelType === 'fe'
+        ? parsedOptions.panelType === 're'
+          ? 'panel_re'
+          : parsedOptions.panelType === 'pooled'
+            ? 'pooled'
+            : 'panel_fe'
+        : modelType;
   const rawSpec = createCanonicalAnalysisSpec({
     module: String(activeRun.module || ''),
     family: modelType,
@@ -840,7 +867,7 @@ summary(ol_model)
   };
 
   const auditLanguage = lang;
-  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile'
+  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe'
     ? getPythonReplicationCode()
     : null;
   const unsupportedTarget = options.unsupportedModuleType || pythonResult?.unsupportedTarget;
@@ -849,11 +876,13 @@ summary(ol_model)
     ? generateOlsReplicationCode(analysisSpec, auditLanguage)
     : modelType === 'quantile'
       ? generateQuantileReplicationCode(analysisSpec, auditLanguage)
-      : lang === 'stata'
-        ? getStataReplicationCode()
-        : lang === 'r'
-          ? getRReplicationCode()
-          : pythonResult!.code;
+      : modelType === 'fe'
+        ? generatePanelReplicationCode(analysisSpec, auditLanguage)
+        : lang === 'stata'
+          ? getStataReplicationCode()
+          : lang === 'r'
+            ? getRReplicationCode()
+            : pythonResult!.code;
   const filename = lang === 'stata'
     ? 'replicate_analysis.do'
     : lang === 'r'

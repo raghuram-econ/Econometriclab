@@ -39,6 +39,16 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
     python: /\bRandomEffects\s*\(/i,
     stata: /^\s*xtreg\s+.*?,\s*re\b/im,
   },
+  re: {
+    r: /\bplm\s*\(/i,
+    python: /\bRandomEffects\s*\(/i,
+    stata: /^\s*xtreg\s+.*?,\s*re\b/im,
+  },
+  pooled: {
+    r: /\blm\s*\(/i,
+    python: /\b(?:sm\.)?OLS\s*\(/i,
+    stata: /^\s*regress\s+/im,
+  },
   arima: {
     r: /\b(?:Arima|arima)\s*\(/i,
     python: /\bARIMA\s*\(/i,
@@ -262,15 +272,55 @@ function hasListwiseDrop(code: string, language: ReplicationLanguage): boolean {
   return /^\s*keep\s+if\s+!missing\s*\(/im.test(code);
 }
 
+const PANEL_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re']);
+const PANEL_OR_POOLED_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re', 'pooled']);
+
+function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; timeId: string } {
+  const panelId = typeof spec.options.panelId === 'string' && spec.options.panelId.trim()
+    ? spec.options.panelId.trim()
+    : typeof spec.options.entityId === 'string' && spec.options.entityId.trim()
+      ? spec.options.entityId.trim()
+      : typeof spec.options.entity === 'string' ? spec.options.entity.trim() : '';
+  const timeId = typeof spec.options.timeId === 'string' && spec.options.timeId.trim()
+    ? spec.options.timeId.trim()
+    : typeof spec.options.time === 'string' ? spec.options.time.trim() : '';
+  return { panelId, timeId };
+}
+
 function hasRobustInference(code: string, language: ReplicationLanguage, spec: CanonicalAnalysisSpec): boolean {
+  const estimatorKey = spec.estimator.toLowerCase();
+  const isPanel = PANEL_ESTIMATORS.has(estimatorKey);
+  const { panelId, timeId } = getPanelIndexVars(spec);
   const clusterVar = spec.inference.cluster;
   if (clusterVar) {
     const escapedCluster = escapeRegExp(clusterVar);
-    return language === 'r'
-      ? new RegExp(`\\bvcovCL\\s*\\([\\s\\S]{0,250}cluster\\s*=\\s*(?:~\\s*)?[^\\n]*?["']?${escapedCluster}["']?`, 'i').test(code)
-      : language === 'python'
-        ? new RegExp(`cov_kwds\\s*=\\s*\\{[^}]*groups[^}]*["']${escapedCluster}["']`, 'i').test(code)
-        : new RegExp(`vce\\s*\\(\\s*cluster\\s+${escapedCluster}\\s*\\)`, 'i').test(code);
+    if (language === 'r') {
+      const vcovCl = new RegExp(`\\bvcovCL\\s*\\([\\s\\S]{0,250}cluster\\s*=\\s*(?:~\\s*)?[^\\n]*?["']?${escapedCluster}["']?`, 'i').test(code);
+      if (vcovCl) return true;
+      if (isPanel && panelId && clusterVar === panelId) {
+        return /\bvcovHC\s*\([\s\S]{0,180}cluster\s*=\s*["']group["']/i.test(code);
+      }
+      if (isPanel && timeId && clusterVar === timeId) {
+        return /\bvcovHC\s*\([\s\S]{0,180}cluster\s*=\s*["']time["']/i.test(code);
+      }
+      return false;
+    }
+    if (language === 'python') {
+      const olsCluster = new RegExp(`cov_kwds\\s*=\\s*\\{[^}]*groups[^}]*["']${escapedCluster}["']`, 'i').test(code);
+      if (olsCluster) return true;
+      if (isPanel && /cov_type\s*=\s*["']clustered["']/i.test(code)) {
+        if (panelId && clusterVar === panelId && /\bcluster_entity\s*=\s*True\b/i.test(code)) return true;
+        if (timeId && clusterVar === timeId && /\bcluster_time\s*=\s*True\b/i.test(code)) return true;
+        return new RegExp(`clusters\\s*=\\s*[^\\n]*["']${escapedCluster}["']`, 'i').test(code);
+      }
+      return false;
+    }
+    const stataCluster = new RegExp(`vce\\s*\\(\\s*cluster\\s+${escapedCluster}\\s*\\)`, 'i').test(code);
+    if (stataCluster) return true;
+    if ((estimatorKey === 'fe' || estimatorKey === 'panel_fe') && panelId && clusterVar === panelId) {
+      return /\bvce\s*\(\s*robust\s*\)/i.test(code);
+    }
+    return false;
   }
   const correction = (spec.inference.correction || 'HC1').toUpperCase();
   if (language === 'r') {
@@ -281,8 +331,14 @@ function hasRobustInference(code: string, language: ReplicationLanguage, spec: C
     return packageBased || baseRImplementation;
   }
   if (language === 'python') {
+    if (isPanel) {
+      return /\bcov_type\s*=\s*["']robust["']/i.test(code);
+    }
     const escaped = escapeRegExp(correction);
     return new RegExp(`cov_type\\s*=\\s*["']${escaped}["']`, 'i').test(code);
+  }
+  if (isPanel) {
+    return /\bvce\s*\(\s*robust\s*\)/i.test(code);
   }
   if (correction === 'HC0') return false; // Stata's vce(robust) is HC1-style, not HC0.
   const stataVce = correction === 'HC1' ? 'robust' : correction.toLowerCase();
@@ -326,8 +382,13 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
   const estimatorKey = input.spec.estimator.toLowerCase();
   const estimatorPattern = estimatorPatterns[estimatorKey]?.[input.language];
   const estimatorPassed = Boolean(estimatorPattern?.test(executable));
-  const requiredVariables = [input.spec.outcome, ...input.spec.predictors].filter(Boolean);
-  const missingVariables = requiredVariables.filter(variable => !containsIdentifier(executable, variable));
+  const { panelId, timeId } = getPanelIndexVars(input.spec);
+  const requiredVariables = [
+    input.spec.outcome,
+    ...input.spec.predictors,
+    ...(PANEL_ESTIMATORS.has(estimatorKey) ? [panelId, timeId] : []),
+  ].filter(Boolean);
+  const missingVariables = [...new Set(requiredVariables)].filter(variable => !containsIdentifier(executable, variable));
   const checks: ReplicationCodeCheck[] = [
     {
       label: 'Estimator syntax',
@@ -368,7 +429,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     });
   }
 
-  if (estimatorKey === 'ols' || estimatorKey === 'quantile') {
+  if (estimatorKey === 'ols' || estimatorKey === 'quantile' || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey)) {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
       label: 'Consistent complete-case sample',
@@ -406,7 +467,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     });
   }
 
-  if (input.language === 'python' && estimatorKey === 'ols' && input.spec.inference.mode !== 'classical') {
+  if (input.language === 'python' && (estimatorKey === 'ols' || estimatorKey === 'pooled') && input.spec.inference.mode !== 'classical') {
     const useTSet = /\buse_t\s*=\s*True\b/i.test(executable);
     checks.push({
       label: 'Python t-statistic parity',
@@ -414,6 +475,17 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
       detail: useTSet
         ? 'Robust OLS requests t-based inference to align with R and Stata conventions.'
         : 'Add use_t=True when fitting robust OLS so inference uses t-based p-values.',
+    });
+  }
+
+  if (input.language === 'python' && (estimatorKey === 're' || estimatorKey === 'panel_re')) {
+    const hasIntercept = /\badd_constant\s*\(/i.test(executable);
+    checks.push({
+      label: 'Python Random Effects intercept',
+      passed: hasIntercept,
+      detail: hasIntercept
+        ? 'RandomEffects explicitly adds a constant term to match R plm and Stata xtreg, re.'
+        : 'Add sm.add_constant(..., has_constant="add") because linearmodels.RandomEffects omits the intercept by default.',
     });
   }
 

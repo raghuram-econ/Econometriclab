@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils';
 import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
+import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
@@ -22,7 +23,11 @@ export interface ShowCodeProps {
       seed?: number;
       missingCodes?: number[];
       panelId?: string;
+      entityId?: string;
       timeId?: string;
+      panelType?: 'fe' | 're' | 'pooled';
+      timeEffects?: boolean;
+      includeHausman?: boolean;
       instruments?: string[];
       orders?: [number, number, number]; // [p, d, q] for ARIMA
       cutoff?: number; // left-censoring point for Tobit
@@ -39,6 +44,13 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   const { modelType: inputModelType, yVariable, xVariables, filePath, options: inputOptions = {} } = parameters;
   const defaultY = yVariable || 'y';
   const defaultXVars = xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3'];
+  const normalizedOptions = (inputModelType === 'panel_fe' || inputModelType === 'panel_re')
+    ? {
+        ...inputOptions,
+        panelId: inputOptions.panelId || inputOptions.entityId || 'id',
+        timeId: inputOptions.timeId || 'time',
+      }
+    : inputOptions;
   const rawSpec = createCanonicalAnalysisSpec({
     module: inputModelType,
     family: inputModelType,
@@ -49,7 +61,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
     robust: inputOptions.robust,
     correction: inputOptions.seType,
     clusterVar: inputOptions.clusterVar,
-    options: inputOptions,
+    options: normalizedOptions,
   });
   const safeFilePath = rawSpec.dataset.format === 'csv' && rawSpec.dataset.path
     ? rawSpec.dataset.path
@@ -82,7 +94,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
 
     if (language === 'stata') {
       // Command names
-      const cmds = /\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed)\b/g;
+      const cmds = /\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|variable|encode|gen|local|quietly|hausman)\b/g;
       escaped = escaped.replace(cmds, '<span class="text-[#60a5fa] font-semibold">$1</span>');
       // Options and sub-parameters
       const opts = /\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv)\b/g;
@@ -91,7 +103,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
       escaped = escaped.replace(/^(\s*\*.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
     } else if (language === 'r') {
       // R commands/functions
-      const cmds = /\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|coxph|Surv|plm|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol)\b/g;
+      const cmds = /\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol)\b/g;
       escaped = escaped.replace(cmds, '<span class="text-[#c084fc] font-semibold">$1</span>');
       // Comments
       escaped = escaped.replace(/(#.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
@@ -103,7 +115,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
       const keywords = /\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b/g;
       escaped = escaped.replace(keywords, '<span class="text-[#34d399] font-semibold">$1</span>');
       // Classes & stats models calls
-      const funcs = /\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|read_csv|dropna|replace|copy|set_index|print_summary)\b/g;
+      const funcs = /\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|read_csv|dropna|replace|copy|set_index|print_summary|debiased|cluster_entity|cluster_time)\b/g;
       escaped = escaped.replace(funcs, '<span class="text-[#38bdf8] font-semibold">$1</span>');
       // Comments
       escaped = escaped.replace(/(#.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
@@ -639,6 +651,9 @@ print(results.summary())`;
     }
     if (modelType === 'quantile') {
       return generateQuantileReplicationCode(analysisSpec, activeTab);
+    }
+    if (modelType === 'panel_fe' || modelType === 'panel_re') {
+      return generatePanelReplicationCode(analysisSpec, activeTab);
     }
     let raw: string;
     switch (activeTab) {
