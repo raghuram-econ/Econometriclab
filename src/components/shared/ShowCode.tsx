@@ -2,18 +2,25 @@ import React, { useState } from 'react';
 import { Terminal, Copy, Check, ChevronDown, ChevronUp, FileCode } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
+import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
   parameters: {
-    modelType: "ols" | "logit" | "probit" | "panel_fe" | "panel_re" | "iv" | "arima" | "survival_cox" | "poisson" | "negbin" | "tobit";
+    modelType: "ols" | "quantile" | "logit" | "probit" | "panel_fe" | "panel_re" | "iv" | "arima" | "survival_cox" | "poisson" | "negbin" | "tobit";
     yVariable: string;
     xVariables: string[];
     filePath?: string;
     options?: {
       robust?: boolean;
       clusterVar?: string;
-      seType?: "hc1" | "hc2" | "hc3";
+      seType?: "hc0" | "hc1" | "hc2" | "hc3" | "HC0" | "HC1" | "HC2" | "HC3";
+      tau?: number;
+      quantileSe?: string;
+      bootstrapReps?: number;
+      seed?: number;
+      missingCodes?: number[];
       panelId?: string;
       timeId?: string;
       instruments?: string[];
@@ -30,28 +37,26 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   const [copied, setCopied] = useState(false);
 
   const { modelType: inputModelType, yVariable, xVariables, filePath, options: inputOptions = {} } = parameters;
-  // filePath is a UI display label when present (e.g. "Uploaded: wage1.csv"),
-  // not a raw filename, and backslashes in a Windows path break R's parser --
-  // strip the prefix and normalize slashes the same way as the other
-  // code-generators in this app (ReplicationCodeTab.tsx, StatsInterpreterLab.tsx).
-  const candidateFilePath = (filePath || 'your_data.csv')
-    .replace(/^Uploaded:\s*/, '')
-    .replace(/\\/g, '/');
-  const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'your_data.csv';
   const defaultY = yVariable || 'y';
   const defaultXVars = xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3'];
-  const analysisSpec = createCanonicalAnalysisSpec({
+  const rawSpec = createCanonicalAnalysisSpec({
     module: inputModelType,
     family: inputModelType,
     estimator: inputOptions.limitedType || inputModelType,
     outcome: defaultY,
     predictors: defaultXVars,
-    datasetPath: safeFilePath,
+    datasetPath: filePath || 'your_data.csv',
     robust: inputOptions.robust,
     correction: inputOptions.seType,
     clusterVar: inputOptions.clusterVar,
     options: inputOptions,
   });
+  const safeFilePath = rawSpec.dataset.format === 'csv' && rawSpec.dataset.path
+    ? rawSpec.dataset.path
+    : 'your_data.csv';
+  const analysisSpec = safeFilePath === rawSpec.dataset.path
+    ? rawSpec
+    : { ...rawSpec, dataset: { path: safeFilePath, format: 'csv' as const } };
   const modelType = analysisSpec.family as ShowCodeProps['parameters']['modelType'];
   const options = {
     ...(analysisSpec.options as NonNullable<ShowCodeProps['parameters']['options']>),
@@ -77,16 +82,16 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
 
     if (language === 'stata') {
       // Command names
-      const cmds = /\b(use|clear|regress|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit)\b/g;
+      const cmds = /\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed)\b/g;
       escaped = escaped.replace(cmds, '<span class="text-[#60a5fa] font-semibold">$1</span>');
       // Options and sub-parameters
-      const opts = /\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll)\b/g;
+      const opts = /\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv)\b/g;
       escaped = escaped.replace(opts, '<span class="text-[#c084fc]">$1</span>');
       // Comments
       escaped = escaped.replace(/^(\s*\*.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
     } else if (language === 'r') {
       // R commands/functions
-      const cmds = /\b(library|read\.csv|feols|modelsummary|lm|coeftest|vcovHC|glm|glm\.nb|tobit|Arima|coxph|Surv|plm|ts|summary|binomial|poisson|as\.formula)\b/g;
+      const cmds = /\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|coxph|Surv|plm|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol)\b/g;
       escaped = escaped.replace(cmds, '<span class="text-[#c084fc] font-semibold">$1</span>');
       // Comments
       escaped = escaped.replace(/(#.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
@@ -98,7 +103,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
       const keywords = /\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b/g;
       escaped = escaped.replace(keywords, '<span class="text-[#34d399] font-semibold">$1</span>');
       // Classes & stats models calls
-      const funcs = /\b(add_constant|OLS|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|read_csv|set_index|print_summary)\b/g;
+      const funcs = /\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|read_csv|dropna|replace|copy|set_index|print_summary)\b/g;
       escaped = escaped.replace(funcs, '<span class="text-[#38bdf8] font-semibold">$1</span>');
       // Comments
       escaped = escaped.replace(/(#.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
@@ -628,7 +633,13 @@ print(results.summary())`;
         return '';
     }
   };
-    const getCode = () => {
+  const getCode = () => {
+    if (modelType === 'ols') {
+      return generateOlsReplicationCode(analysisSpec, activeTab);
+    }
+    if (modelType === 'quantile') {
+      return generateQuantileReplicationCode(analysisSpec, activeTab);
+    }
     let raw: string;
     switch (activeTab) {
       case 'stata':

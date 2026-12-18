@@ -157,8 +157,87 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
 };
 
 function stripComments(code: string, language: ReplicationLanguage): string {
-  const commentPattern = language === 'stata' ? /^\s*\*.*$/gm : /^\s*#.*$/gm;
-  return code.replace(commentPattern, '');
+  if (language === 'stata') {
+    let out = '';
+    let i = 0;
+    let inDouble = false;
+    let atLineStart = true;
+
+    while (i < code.length) {
+      const ch = code[i]!;
+      const next = code[i + 1];
+
+      if (ch === '\n') {
+        out += ch;
+        atLineStart = true;
+        inDouble = false;
+        i++;
+        continue;
+      }
+
+      if (!inDouble) {
+        if (ch === '/' && next === '*') {
+          i += 2;
+          while (i < code.length && !(code[i] === '*' && code[i + 1] === '/')) {
+            if (code[i] === '\n') {
+              out += '\n';
+              atLineStart = true;
+            }
+            i++;
+          }
+          i += 2;
+          continue;
+        }
+        if ((ch === '/' && next === '/') || (atLineStart && ch === '*')) {
+          while (i < code.length && code[i] !== '\n') i++;
+          continue;
+        }
+      }
+
+      if (ch === '"') inDouble = !inDouble;
+      if (atLineStart && ch !== ' ' && ch !== '\t' && ch !== '\r') atLineStart = false;
+      out += ch;
+      i++;
+    }
+    return out;
+  }
+
+  let out = '';
+  let i = 0;
+  let quote: string | null = null;
+  while (i < code.length) {
+    const ch = code[i]!;
+    if (ch === '\n') {
+      out += ch;
+      quote = null;
+      i++;
+      continue;
+    }
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < code.length && code[i + 1] !== '\n') {
+        out += code[i + 1]!;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || (language === 'r' && ch === '`')) {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === '#') {
+      while (i < code.length && code[i] !== '\n') i++;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
 }
 
 function containsIdentifier(code: string, identifier: string): boolean {
@@ -210,17 +289,54 @@ function hasRobustInference(code: string, language: ReplicationLanguage, spec: C
   return new RegExp(`vce\\s*\\(\\s*${stataVce}\\s*\\)`, 'i').test(code);
 }
 
+function hasQuantileTau(code: string, language: ReplicationLanguage, expectedTau: number): boolean {
+  const pattern = language === 'r'
+    ? /\btau\s*=\s*([0-9]*\.?[0-9]+)/i
+    : language === 'python'
+      ? /\bq\s*=\s*([0-9]*\.?[0-9]+)/i
+      : /\bquantile\s*\(\s*([0-9]*\.?[0-9]+)\s*\)/i;
+  const match = code.match(pattern);
+  if (!match || !match[1]) return false;
+  const parsed = Number.parseFloat(match[1]);
+  return Number.isFinite(parsed) && Math.abs(parsed - expectedTau) < 1e-6;
+}
+
+function hasQuantileSe(code: string, language: ReplicationLanguage, quantileSe: string): boolean {
+  const isBootstrap = quantileSe === 'boot' || quantileSe === 'bootstrap';
+  if (language === 'r') {
+    if (isBootstrap) {
+      return /\bse\s*=\s*["']boot["']/i.test(code) && /\bset\.seed\s*\(/i.test(code);
+    }
+    return /\bse\s*=\s*["'](?:nid|boot|iid|ker|rank)["']/i.test(code);
+  }
+  if (language === 'python') {
+    if (quantileSe === 'iid' || quantileSe === 'rank') {
+      return /\bvcov\s*=\s*["']iid["']/i.test(code);
+    }
+    return /\bvcov\s*=\s*["'](?:robust|iid)["']/i.test(code);
+  }
+  if (isBootstrap) {
+    return /^\s*bsqreg\s+/im.test(code) && /^\s*set\s+seed\s+/im.test(code);
+  }
+  return /^\s*(?:qreg|bsqreg)\s+/im.test(code);
+}
+
 export function auditReplicationCode(input: ReplicationCodeAuditInput): ReplicationCodeCheck[] {
   const executable = stripComments(input.code || '', input.language);
   const estimatorKey = input.spec.estimator.toLowerCase();
   const estimatorPattern = estimatorPatterns[estimatorKey]?.[input.language];
+  const estimatorPassed = Boolean(estimatorPattern?.test(executable));
   const requiredVariables = [input.spec.outcome, ...input.spec.predictors].filter(Boolean);
   const missingVariables = requiredVariables.filter(variable => !containsIdentifier(executable, variable));
   const checks: ReplicationCodeCheck[] = [
     {
       label: 'Estimator syntax',
-      passed: Boolean(estimatorPattern?.test(executable)),
-      detail: estimatorPattern ? 'Expected estimator command was found.' : `No syntax rule is defined for ${input.spec.estimator} in ${input.language}.`,
+      passed: estimatorPassed,
+      detail: !estimatorPattern
+        ? `No syntax rule is defined for ${input.spec.estimator} in ${input.language}.`
+        : estimatorPassed
+          ? 'Expected estimator command was found.'
+          : `Expected ${input.spec.estimator} command for ${input.language} was not found.`,
     },
     {
       label: 'Selected variables',
@@ -240,7 +356,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     },
   ];
 
-  if (input.spec.inference.mode !== 'classical') {
+  if (input.spec.inference.mode !== 'classical' && estimatorKey !== 'quantile') {
     const clusterVar = input.spec.inference.cluster;
     const inferencePassed = hasRobustInference(executable, input.language, input.spec);
     checks.push({
@@ -252,7 +368,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     });
   }
 
-  if (estimatorKey === 'ols') {
+  if (estimatorKey === 'ols' || estimatorKey === 'quantile') {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
       label: 'Consistent complete-case sample',
@@ -260,6 +376,33 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
       detail: listwisePassed
         ? 'The script explicitly applies a complete-case filter before estimation.'
         : 'Add an explicit listwise filter so R, Python, and Stata use the same observations.',
+    });
+  }
+
+  if (estimatorKey === 'quantile') {
+    const rawTau = input.spec.options.tau;
+    const expectedTau = typeof rawTau === 'number' && Number.isFinite(rawTau) && rawTau > 0 && rawTau < 1
+      ? rawTau
+      : 0.5;
+    const tauPassed = hasQuantileTau(executable, input.language, expectedTau);
+    checks.push({
+      label: 'Quantile specification',
+      passed: tauPassed,
+      detail: tauPassed
+        ? `Targets quantile tau = ${expectedTau}.`
+        : `Expected quantile tau = ${expectedTau} option was not detected.`,
+    });
+
+    const quantileSe = typeof input.spec.options.quantileSe === 'string'
+      ? input.spec.options.quantileSe.trim().toLowerCase()
+      : 'robust';
+    const sePassed = hasQuantileSe(executable, input.language, quantileSe);
+    checks.push({
+      label: 'Quantile standard errors',
+      passed: sePassed,
+      detail: sePassed
+        ? 'Quantile standard-error option matches the target language convention.'
+        : 'Expected quantile standard-error option was not detected.',
     });
   }
 
