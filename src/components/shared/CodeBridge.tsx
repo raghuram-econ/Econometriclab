@@ -1,11 +1,13 @@
 import React from 'react';
 import { Terminal, Copy, Check } from 'lucide-react';
 import { cn, copyTextToClipboard } from '../../lib/utils';
+import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 interface CodeBridgeProps {
   modelType: 'ols' | 'quantile' | 'fe' | 'arima';
   yVar: string;
   xVars: string[];
+  filePath?: string;
   options?: {
     robust?: boolean;
     cluster?: string;
@@ -17,8 +19,12 @@ interface CodeBridgeProps {
   };
 }
 
-export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType, yVar, xVars, options }) => {
+export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType, yVar, xVars, filePath, options }) => {
   const [copied, setCopied] = React.useState<string | null>(null);
+  const candidateFilePath = (filePath || 'dataset.csv')
+    .replace(/^Uploaded:\s*/, '')
+    .replace(/\\/g, '/');
+  const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'dataset.csv';
 
   const copyToClipboard = (text: string, type: string) => {
     copyTextToClipboard(text).then(success => {
@@ -113,9 +119,9 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType, yVar, xVars, 
     }
   };
 
-  const stataCode = getStataCode();
-  const rCode = getRCode();
-  const pythonCode = getPythonCode();
+  const stataCode = `import delimited "${safeFilePath}", clear\n\n${getStataCode()}`;
+  const rCode = `df <- read.csv(file.choose(), check.names = FALSE)\ndata <- df\n\n${getRCode()}`;
+  const pythonCode = `import pandas as pd\ndf = pd.read_csv("${safeFilePath}")\n\n${getPythonCode()}`;
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -180,6 +186,36 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType, yVar, xVars, 
             </code>
           </div>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <ReplicationCodeAgent
+          language="stata"
+          code={stataCode}
+          estimator={modelType}
+          outcome={yVar}
+          predictors={xVars}
+          robust={options?.robust}
+          clusterVar={options?.cluster}
+        />
+        <ReplicationCodeAgent
+          language="r"
+          code={rCode}
+          estimator={modelType}
+          outcome={yVar}
+          predictors={xVars}
+          robust={options?.robust}
+          clusterVar={options?.cluster}
+        />
+        <ReplicationCodeAgent
+          language="python"
+          code={pythonCode}
+          estimator={modelType}
+          outcome={yVar}
+          predictors={xVars}
+          robust={options?.robust}
+          clusterVar={options?.cluster}
+        />
       </div>
       
       <p className="text-[9px] text-slate-400 font-serif italic text-center">

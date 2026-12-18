@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Terminal, Copy, Check, ChevronDown, ChevronUp, FileCode } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
   parameters: {
@@ -509,7 +510,8 @@ df = pd.read_csv("your_data.csv")
 # 3. Setup 2SLS IV formulation
 # IV2SLS(dependent, exog, endog, instruments)
 dep = df['${y}']
-exog = df[[${controlsList}]] if ${controls.length} > 0 else None
+exog = df[[${controlsList}]].copy() if ${controls.length} > 0 else pd.DataFrame(index=df.index)
+exog.insert(0, 'const', 1.0)
 endog_var = df['${endog}']
 instruments_var = df[[${instrList}]]
 
@@ -710,6 +712,16 @@ print(results.summary())`;
             </div>
             {highlightCode(activeCode, activeTab)}
           </div>
+
+          <ReplicationCodeAgent
+            language={activeTab}
+            code={activeCode}
+            estimator={modelType}
+            outcome={y}
+            predictors={xVars}
+            robust={robust}
+            clusterVar={clusterVar}
+          />
         </div>
       )}
     </div>

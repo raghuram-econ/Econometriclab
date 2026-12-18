@@ -713,6 +713,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
                         modelType={modelType === 'fe' ? 'fe' : 'ols'}
                         yVar={yVar}
                         xVars={xVars}
+                        filePath={dataset?.name}
                         options={codeBridgeOptions}
                       />
                     </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Terminal, Copy, Check, FileDown, BookOpen } from 'lucide-react';
 import { ModelHistoryItem } from '../../types';
+import { ReplicationCodeAgent } from '../shared/ReplicationCodeAgent';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -126,6 +127,9 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
           options.gmmEntity = item.results.gmmEntity || 'id';
           options.gmmTime = item.results.gmmTime || 'year';
         }
+      }
+      if (!['did', 'iv', 'rd', 'gmm'].includes(options.causalType)) {
+        options.unsupportedModuleType = `causal estimator: ${options.causalType || 'unspecified'}`;
       }
     } else if (moduleLower === 'limited') {
       modelType = 'limited';
@@ -708,6 +712,12 @@ summary(ol_model)
 
   const isExportSupported = !options.unsupportedModuleType;
   const activeScript = lang === 'stata' ? getStataReplicationCode() : getRReplicationCode();
+  const auditEstimator = modelType === 'limited'
+    ? options.limitedType || 'logit'
+    : modelType === 'causal'
+      ? options.causalType || 'did'
+      : modelType;
+  const auditLanguage = lang === 'r' ? 'r' : 'stata';
   const filename = lang === 'stata' ? 'replicate_analysis.do' : 'replicate_analysis.R';
 
   const handleCopy = () => {
@@ -805,6 +815,18 @@ summary(ol_model)
           </pre>
         </div>
       </div>
+
+      {isExportSupported && (
+        <ReplicationCodeAgent
+          language={auditLanguage}
+          code={activeScript}
+          estimator={auditEstimator}
+          outcome={yVar}
+          predictors={xVars}
+          robust={options.robust}
+          clusterVar={options.cluster}
+        />
+      )}
 
       <div className="text-center">
         <p className="text-[9px] text-slate-400 font-mono italic">

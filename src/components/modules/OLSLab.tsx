@@ -999,6 +999,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
                 modelType={regressionMode === 'quantile' ? 'quantile' : 'ols'}
                 yVar={dependentVar}
                 xVars={independentVars}
+                            filePath={dataset?.name}
                 options={codeBridgeOptions}
              />
           </section>
