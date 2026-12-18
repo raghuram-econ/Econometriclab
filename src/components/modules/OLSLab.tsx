@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useStore } from '../../store/useStore';
 import { runQuantileRegression } from '../../lib/econometrics/quantile';
 import { preprocessDataAndVars } from '../../lib/econometrics/ols';
-import { getAuthHeaders, runSurveyOLS } from '../../services/apiClient';
+import { getAuthHeaders, runQuantileApi, runSurveyOLS } from '../../services/apiClient';
 import { DataPreviewMatrix } from '../shared/DataPreviewMatrix';
 import RegressionResultsTable from '../shared/RegressionResultsTable';
 import HypothesisTests from '../shared/HypothesisTests';
@@ -98,14 +98,16 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
   const [isEstimating, setIsEstimating] = useState(false);
   const [regressionMode, setRegressionMode] = useState<'ols' | 'quantile'>('ols');
   const [quantileVal, setQuantileVal] = useState<number>(0.5);
+  const [quantileSe, setQuantileSe] = useState<'robust' | 'iid'>('robust');
   const [estimationError, setEstimationError] = useState<string | null>(null);
 
   const codeBridgeOptions = useMemo(() => ({
     robust: useRobust,
     cluster: resultsTableClusterVar,
     seType: (seEstimator === 'HC0' || seEstimator === 'HC1' || seEstimator === 'HC2' || seEstimator === 'HC3') ? seEstimator : undefined,
-    tau: quantileVal
-  }), [useRobust, resultsTableClusterVar, seEstimator, quantileVal]);
+    tau: quantileVal,
+    quantileSe,
+  }), [useRobust, resultsTableClusterVar, seEstimator, quantileVal, quantileSe]);
 
   // Complex Survey Design states
   const [enableSurvey, setEnableSurvey] = useState<boolean>(false);
@@ -321,8 +323,35 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
           data = await workerPromise;
         }
       } else {
-        // Run client-side quantile regression
-        data = runQuantileRegression(dataRows, dependentVar, independentVars, quantileVal);
+        if (!(quantileVal > 0 && quantileVal < 1)) {
+          throw new Error('Quantile (tau) must be strictly between 0 and 1 (e.g., 0.25, 0.5, 0.75).');
+        }
+        const payloadRows = cleanRows.map((row: any) => {
+          const entry: Record<string, number> = {};
+          varsToObserve.forEach((v) => {
+            entry[v] = parseFloat(row[v]);
+          });
+          return entry;
+        });
+        try {
+          data = await runQuantileApi({
+            data: payloadRows,
+            yVar: finalYVar,
+            xVars: finalXVars,
+            quantile: quantileVal,
+            includeIntercept: true,
+            vcov: quantileSe,
+          });
+        } catch (apiError: any) {
+          const msg = String(apiError?.message || '');
+          const isConnectivityError = /failed to fetch|network|502|503|504|internal authentication is not configured|unavailable/i.test(msg);
+          if (!isConnectivityError) {
+            throw apiError;
+          }
+          console.warn('[OLSLab] Python Quantile API unavailable, falling back to local solver:', msg);
+          data = runQuantileRegression(dataRows, dependentVar, independentVars, quantileVal);
+          addToast('info', 'Local Quantile Fallback', 'Python backend unreachable; computed locally with the TypeScript solver.');
+        }
       }
       
       setEstimationResults(data);
@@ -584,6 +613,68 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
                        <h4 className="text-[10px] font-bold text-indigo-400 tracking-widest uppercase font-mono">Statistical Safeguards</h4>
                        <span className="text-[10px] text-slate-500 font-serif italic">Manifold Adjustments</span>
                     </div>
+                    {regressionMode === 'quantile' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div className="space-y-3">
+                          <label className="text-[10px] font-bold text-slate-400 tracking-[0.2em] uppercase block font-mono">
+                            Quantile Target (tau)
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[0.1, 0.25, 0.5, 0.75, 0.9].map((q) => (
+                              <button
+                                key={q}
+                                type="button"
+                                onClick={() => setQuantileVal(q)}
+                                className={cn(
+                                  "px-3 py-2 rounded-xl text-[11px] font-mono font-bold transition-all border cursor-pointer",
+                                  Math.abs(quantileVal - q) < 1e-6
+                                    ? "bg-indigo-600 border-indigo-500 text-white shadow-sm"
+                                    : "bg-slate-900 border-white/10 text-slate-300 hover:border-indigo-400"
+                                )}
+                              >
+                                {q.toFixed(2)}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="number"
+                            aria-label="Quantile tau"
+                            min={0.01}
+                            max={0.99}
+                            step={0.05}
+                            value={quantileVal}
+                            onChange={(e) => {
+                              const parsed = parseFloat(e.target.value);
+                              if (!Number.isNaN(parsed)) {
+                                setQuantileVal(Math.min(0.99, Math.max(0.01, parsed)));
+                              }
+                            }}
+                            className="w-full bg-slate-900 border border-white/10 rounded-2xl p-3.5 text-xs font-bold font-mono text-slate-200 focus:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-bold text-slate-400 tracking-[0.2em] uppercase block font-mono">
+                            Quantile Standard Errors
+                          </label>
+                          <select
+                            value={quantileSe}
+                            onChange={(e) => setQuantileSe(e.target.value === 'iid' ? 'iid' : 'robust')}
+                            className="w-full bg-slate-900 border border-white/10 rounded-2xl p-4 text-xs font-bold text-slate-200 focus:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all cursor-pointer"
+                          >
+                            <option value="robust" className="bg-slate-950 text-slate-200">
+                              Robust Sandwich (Huber / Powell kernel — Python statsmodels default)
+                            </option>
+                            <option value="iid" className="bg-slate-950 text-slate-200">
+                              IID Asymptotic (assumes homogeneous error density)
+                            </option>
+                          </select>
+                          <p className="text-[10px] text-slate-400 font-serif italic">
+                            Estimated via Python statsmodels.QuantReg (Koenker–Machado Pseudo-R²).
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <div className="flex items-center gap-1.5">
@@ -699,6 +790,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
                         </div>
                       )}
                     </div>
+                    )}
                  </div>
               </div>
             </div>

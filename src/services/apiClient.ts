@@ -128,6 +128,7 @@ export async function runQuantileApi(params: {
   xVars: string[];
   quantile?: number;
   includeIntercept?: boolean;
+  vcov?: 'robust' | 'iid';
 }): Promise<any> {
   return callBackendAPI('/api/estimate/quantile', params);
 }

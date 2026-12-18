@@ -83,6 +83,7 @@ class QuantileRequest(BaseModel):
     yVar: str; xVars: List[str]
     quantile: float = 0.5
     includeIntercept: bool = True
+    vcov: str = "robust"
 
 class HeckmanRequest(BaseModel):
     outcome_y: List[Optional[float]]
@@ -144,7 +145,18 @@ def run_cox_ph(req: CoxPHRequest):
 @app.post("/api/run-quantile")
 def run_quantile(req: QuantileRequest):
     try:
-        df = pd.DataFrame(req.data).dropna(subset=[req.yVar]+req.xVars)
+        if not (0 < req.quantile < 1):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Quantile tau must be strictly between 0 and 1. Received {req.quantile}."
+            )
+        vcov_mode = "iid" if (req.vcov or "").strip().lower() == "iid" else "robust"
+        cols = [req.yVar] + list(req.xVars)
+        raw_df = pd.DataFrame(req.data)
+        if not all(col in raw_df.columns for col in cols):
+            missing_cols = [col for col in cols if col not in raw_df.columns]
+            raise HTTPException(status_code=422, detail=f"Missing columns: {', '.join(missing_cols)}")
+        df = raw_df[cols].apply(pd.to_numeric, errors="coerce").dropna()
         # Match the TypeScript engine, which refuses fewer than k + 2 observations
         # rather than returning a degenerate fit with null standard errors.
         min_obs = len(req.xVars) + (1 if req.includeIntercept else 0) + 2
@@ -162,16 +174,27 @@ def run_quantile(req: QuantileRequest):
             )
         if req.includeIntercept:
             X = sm.add_constant(X, has_constant='add')
-        result = sm.QuantReg(y, X).fit(q=req.quantile)
-        coefs = [build_coef_row(n, result.params[n], result.bse[n],
+        result = sm.QuantReg(y, X).fit(q=req.quantile, vcov=vcov_mode, max_iter=2000, p_tol=1e-8)
+        coefs = [build_coef_row("Intercept" if n == "const" else n, result.params[n], result.bse[n],
                                 result.tvalues[n], result.pvalues[n])
                  for n in result.params.index]
+        pseudo_r2 = safe_float(result.prsquared)
+        cov_matrix = result.cov_params()
+        var_cov = [[safe_float(v) or 0.0 for v in row] for row in cov_matrix.values.tolist()]
         return {
             "coefficients": coefs,
             "quantile": req.quantile,
-            "pseudoR2": safe_float(result.prsquared),
+            "quantileSe": vcov_mode,
+            "pseudoR2": pseudo_r2,
+            "rSquared": pseudo_r2,
             "n": int(result.nobs),
             "df": int(result.df_resid),
+            "residuals": [safe_float(v) or 0.0 for v in result.resid],
+            "fitted": [safe_float(v) or 0.0 for v in result.fittedvalues],
+            "yActual": [safe_float(v) or 0.0 for v in y],
+            "varCov": var_cov,
+            "isRobust": vcov_mode != "iid",
+            "engine": "python-statsmodels",
         }
     except HTTPException:
         raise
