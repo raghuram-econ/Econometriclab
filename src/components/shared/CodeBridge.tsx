@@ -4,6 +4,7 @@ import { cn, copyTextToClipboard } from '../../lib/utils';
 import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
+import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 interface CodeBridgeProps {
@@ -16,6 +17,9 @@ interface CodeBridgeProps {
     cluster?: string;
     entity?: string;
     time?: string;
+    panelType?: 'fe' | 're' | 'pooled';
+    timeEffects?: boolean;
+    includeHausman?: boolean;
     orders?: [number, number, number];
     seType?: 'HC0' | 'HC1' | 'HC2' | 'HC3';
     tau?: number;
@@ -28,17 +32,24 @@ interface CodeBridgeProps {
 
 export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelType, yVar: inputYVar, xVars: inputXVars, filePath, options: inputOptions }) => {
   const [copied, setCopied] = React.useState<string | null>(null);
+  const normalizedOptions = inputModelType === 'fe'
+    ? {
+        ...inputOptions,
+        entity: inputOptions?.entity || 'id',
+        time: inputOptions?.time || 'year',
+      }
+    : inputOptions;
   const rawSpec = createCanonicalAnalysisSpec({
     module: inputModelType,
     family: inputModelType,
-    estimator: inputModelType,
+    estimator: inputModelType === 'fe' ? (inputOptions?.panelType || 'panel_fe') : inputModelType,
     outcome: inputYVar,
     predictors: inputXVars,
     datasetPath: filePath || 'dataset.csv',
     robust: inputModelType === 'quantile' ? undefined : inputOptions?.robust,
     correction: inputModelType === 'quantile' ? undefined : inputOptions?.seType,
     clusterVar: inputOptions?.cluster,
-    options: inputOptions,
+    options: normalizedOptions,
   });
   const safeFilePath = rawSpec.dataset.format === 'csv' && rawSpec.dataset.path
     ? rawSpec.dataset.path
@@ -71,9 +82,7 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
       case 'ols':
         return '';
       case 'fe':
-        let feCmd = `xtset ${options?.entity} ${options?.time}\nxtreg ${yVar} ${xVars.join(' ')}, fe`;
-        if (options?.cluster) feCmd += ` vce(cluster ${options.cluster})`;
-        return feCmd;
+        return '';
       case 'quantile':
         return '';
       case 'arima':
@@ -89,8 +98,7 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
       case 'ols':
         return '';
       case 'fe':
-        const vcovArg = options?.cluster ? `, vcov = ~${options.cluster}` : `, vcov = "iid"`;
-        return `library(fixest)\nfe_model <- feols(${yVar} ~ ${xVars.join(' + ')} | ${options?.entity}, data = df${vcovArg})`;
+        return '';
       case 'quantile':
         return '';
       case 'arima':
@@ -106,10 +114,7 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
       case 'ols':
         return '';
       case 'fe':
-        const fitArgs = options?.cluster
-          ? `cov_type='clustered', clusters=df['${options.cluster}']`
-          : options?.robust ? `cov_type='robust'` : `cov_type='unadjusted'`;
-        return `from linearmodels import PanelOLS\n\n# Entity and Time indices must be set\ndf = df.set_index(['${options?.entity}', '${options?.time}'])\nmodel = PanelOLS(df['${yVar}'], df[[${xVars.map(v => `'${v}'`).join(', ')}]], entity_effects=True)\nresults = model.fit(${fitArgs})\nprint(results)`;
+        return '';
       case 'quantile':
         return '';
       case 'arima':
@@ -124,17 +129,23 @@ export const CodeBridge: React.FC<CodeBridgeProps> = ({ modelType: inputModelTyp
     ? generateOlsReplicationCode(analysisSpec, 'stata')
     : modelType === 'quantile'
       ? generateQuantileReplicationCode(analysisSpec, 'stata')
-      : `import delimited "${safeFilePath}", clear\n\n${getStataCode()}`;
+      : modelType === 'fe'
+        ? generatePanelReplicationCode(analysisSpec, 'stata')
+        : `import delimited "${safeFilePath}", clear\n\n${getStataCode()}`;
   const rCode = modelType === 'ols'
     ? generateOlsReplicationCode(analysisSpec, 'r')
     : modelType === 'quantile'
       ? generateQuantileReplicationCode(analysisSpec, 'r')
-      : `df <- read.csv(file.choose(), check.names = FALSE)\ndata <- df\n\n${getRCode()}`;
+      : modelType === 'fe'
+        ? generatePanelReplicationCode(analysisSpec, 'r')
+        : `df <- read.csv(file.choose(), check.names = FALSE)\ndata <- df\n\n${getRCode()}`;
   const pythonCode = modelType === 'ols'
     ? generateOlsReplicationCode(analysisSpec, 'python')
     : modelType === 'quantile'
       ? generateQuantileReplicationCode(analysisSpec, 'python')
-      : `import pandas as pd\ndf = pd.read_csv("${safeFilePath}")\n\n${getPythonCode()}`;
+      : modelType === 'fe'
+        ? generatePanelReplicationCode(analysisSpec, 'python')
+        : `import pandas as pd\ndf = pd.read_csv("${safeFilePath}")\n\n${getPythonCode()}`;
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
