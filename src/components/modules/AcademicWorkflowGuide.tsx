@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { safeDownloadFile, copyTextToClipboard } from '../../lib/utils';
 import { ModuleTab } from '../../types';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { getRecommendedReadings, RecommendedReadingsResponse } from '../../services/gemini';
 import { Loader2, BookMarked, ExternalLink } from 'lucide-react';
 
@@ -249,9 +250,20 @@ export function AcademicWorkflowGuide() {
   // Dynamic Replication Script Code Generator Logic
   const getGeneratedScript = () => {
     const cleanVars = indepVarsText.split(',').map(v => v.trim()).filter(Boolean);
-    const varListString = cleanVars.join(' + ');
-    const listForStata = cleanVars.join(' ');
-    const pyListString = cleanVars.map(v => `'${v}'`).join(', ');
+    const analysisSpec = createCanonicalAnalysisSpec({
+      module: 'academic-workflow-guide',
+      family: 'ols',
+      outcome: depVarName,
+      predictors: cleanVars,
+      datasetPath: 'dataset.csv',
+      robust: true,
+      correction: 'HC3',
+    });
+    const response = analysisSpec.outcome;
+    const predictors = analysisSpec.predictors;
+    const varListString = predictors.join(' + ');
+    const listForStata = predictors.join(' ');
+    const pyListString = predictors.map(v => `'${v}'`).join(', ');
 
     if (selectedLanguage === 'r') {
       return `# ==========================================
@@ -278,7 +290,7 @@ data <- read.csv("dataset.csv")
 data[data == -999] <- NA
 
 # 4. Fit Baseline OLS Specification
-baseline_formula <- ${depVarName} ~ ${varListString || '1'}
+baseline_formula <- ${response} ~ ${varListString || '1'}
 model <- lm(baseline_formula, data = data)
 
 # 5. Extract Standard and HC3 Robust Standard Errors
@@ -330,17 +342,17 @@ import delimited using "dataset.csv", clear
 mvdecode _all, mv(-999)
 
 * 4. Descriptive Statistics Baseline Review
-summarize ${depVarName} ${listForStata}
+summarize ${response} ${listForStata}
 
 * 5. OLS Regression with Robust Standard Errors (vce robust is Stata's HC1)
-regress ${depVarName} ${listForStata}, vce(robust)
+regress ${response} ${listForStata}, vce(robust)
 
 * 6. Multicollinearity Diagnostic (Variance Inflation Factors)
 vif
 
 * 7. Heteroscedasticity Diagnostics (Cameron & Trivedi's decomposition)
 * Note: Run on classic regress without robust SEs
-quietly regress ${depVarName} ${listForStata}
+quietly regress ${response} ${listForStata}
 hettest
 imtest, white
 
@@ -375,11 +387,11 @@ df = pd.read_csv('dataset.csv')
 df.replace(-999, np.nan, inplace=True)
 
 # 3. Handle Dropped Records (Listwise Deletion for OLS)
-reg_vars = ['${depVarName}'] + [${pyListString}]
+reg_vars = ['${response}'] + [${pyListString}]
 analysis_df = df[reg_vars].dropna()
 
 # 4. Define Specifications
-Y = analysis_df['${depVarName}']
+Y = analysis_df['${response}']
 X = analysis_df[[${pyListString}]]
 X = sm.add_constant(X) # Add baseline Intercept vector
 

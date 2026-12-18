@@ -17,6 +17,8 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
+import { ReplicationCodeAgent } from '../shared/ReplicationCodeAgent';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { runHeckman } from '../../services/apiClient';
 
 interface HeckmanLabProps {
@@ -748,6 +750,18 @@ print("Note: OLS second-stage standard errors are not Heckman-corrected; use a d
                 </code>
               </pre>
             </div>
+            <ReplicationCodeAgent
+              language={replicationLang}
+              code={replicationCode[replicationLang]}
+              spec={createCanonicalAnalysisSpec({
+                module: 'heckman',
+                family: 'heckman',
+                outcome: outcomeY,
+                predictors: [...outcomeX, selectionS, ...exclusionZ],
+                datasetPath: activeDataset?.name,
+                options: { selection: selectionS, outcomeCovariates: outcomeX, exclusions: exclusionZ, twoStep: true },
+              })}
+            />
           </div>
         </div>
       )}

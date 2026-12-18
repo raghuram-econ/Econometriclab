@@ -15,6 +15,7 @@ import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import * as math from 'mathjs';
 
@@ -420,7 +421,7 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
                   </p>
                 </div>
               </div>
-              <CodeExportPanel title="PCA Replication Code" code={pcaCode} />
+              <CodeExportPanel title="PCA Replication Code" code={pcaCode} spec={createCanonicalAnalysisSpec({ module: 'factor-analysis', family: 'pca', outcome: selectedVars[0] || '', predictors: selectedVars.slice(1), datasetPath: pcaFile, options: { variables: selectedVars } })} />
             </div>
           )}
 

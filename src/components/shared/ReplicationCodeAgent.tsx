@@ -1,15 +1,12 @@
 import React from 'react';
 import { CheckCircle2, CircleAlert, ShieldCheck } from 'lucide-react';
+import { CanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { auditReplicationCode, ReplicationLanguage } from '../../lib/replication/codeAudit';
 
 interface ReplicationCodeAgentProps {
   language: ReplicationLanguage;
   code: string;
-  estimator: string;
-  outcome?: string;
-  predictors?: string[];
-  robust?: boolean;
-  clusterVar?: string;
+  spec: CanonicalAnalysisSpec;
 }
 
 export const ReplicationCodeAgent: React.FC<ReplicationCodeAgentProps> = (props) => {

@@ -16,6 +16,7 @@ import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { runADFTest, runKPSSTest, runPhillipsPerronTest } from '../../lib/econometrics/arima';
 import { standaloneJarqueBera, standaloneDurbinWatson, ramseyReset } from '../../lib/econometrics/diagnostics';
 import { runUnitRoot } from '../../services/apiClient';
@@ -587,7 +588,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
                     )}
                   </p>
                 </div>
-                <CodeExportPanel title={`${testResult.type.toUpperCase()} Replication Code`} code={testCode} />
+                <CodeExportPanel title={`${testResult.type.toUpperCase()} Replication Code`} code={testCode} spec={createCanonicalAnalysisSpec({ module: 'statistical-tests', family: 'diagnostic', estimator: 'diagnostic', outcome: selectedVar, predictors: selectedVarX ? [selectedVarX] : [], datasetPath: testsFile, options: { testType, lagLength, researchGrade } })} />
               </div>
             ) : (
               <div className="bg-white border border-stone-200 rounded-2xl p-12 shadow-sm text-center space-y-4 flex flex-col items-center justify-center min-h-[350px]">

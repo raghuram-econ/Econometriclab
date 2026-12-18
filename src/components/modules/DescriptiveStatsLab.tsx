@@ -19,6 +19,7 @@ import { Dataset } from '../../types';
 import { VariableMetadata } from '../../hooks/useVariableMetadata';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import Chart from 'chart.js/auto';
 import { useStore } from '../../store/useStore';
 import {
@@ -607,7 +608,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
       </div>
 
       {selectedVars.length > 0 && (
-        <CodeExportPanel title="Descriptive Statistics Replication Code" code={descriptiveCode} />
+        <CodeExportPanel title="Descriptive Statistics Replication Code" code={descriptiveCode} spec={createCanonicalAnalysisSpec({ module: 'descriptive-statistics', family: 'descriptive', outcome: selectedVars[0] || '', predictors: selectedVars.slice(1), datasetPath: dataset?.name, options: { variables: selectedVars, frequencyVariable: freqVar } })} />
       )}
 
       {/* SECTION 1: Summary Statistics Table */}

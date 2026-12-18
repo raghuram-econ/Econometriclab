@@ -17,6 +17,7 @@ import { runJohansen, runCointegration, runGARCHPy } from '../../services/apiCli
 import { runGARCH, runGrangerCausality, runVAR } from '../../lib/econometrics/arima';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface AdvancedTimeSeriesLabProps {
@@ -790,7 +791,7 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                   </div>
                 </div>
               )}
-              <CodeExportPanel title={results.type === 'var' ? 'VAR Replication Code' : 'GARCH Replication Code'} code={tsCode} />
+              <CodeExportPanel title={results.type === 'var' ? 'VAR Replication Code' : 'GARCH Replication Code'} code={tsCode} spec={createCanonicalAnalysisSpec({ module: 'advanced-time-series', family: results.type, estimator: results.type, outcome: results.type === 'var' ? results.varY1 : varY1, predictors: results.type === 'var' ? [results.varY2] : [], datasetPath: tsFile, options: { lagOrder: tsOrder } })} />
             </div>
           )}
 

@@ -10,6 +10,7 @@ import {
 } from '../../lib/econometrics/penalized';
 import ChartsPanel from '../shared/ChartsPanel';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { 
   Play, 
   FileText, 
@@ -731,7 +732,7 @@ export default function RegularizationLab() {
                   coefficients={estimationResults.coefficients}
                 />
               </div>
-              <CodeExportPanel title={`${estimationResults.method} Replication Code`} code={regularizationCode} />
+              <CodeExportPanel title={`${estimationResults.method} Replication Code`} code={regularizationCode} spec={createCanonicalAnalysisSpec({ module: 'regularization', family: method, outcome: depVar, predictors: indepVars, datasetPath: regularizationFile, options: { lambda: regularizationLambda, alpha: regularizationAlpha, crossValidated: isAutoLambda } })} />
             </>
           ) : (
             /* Blank state waiting for estimation */

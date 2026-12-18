@@ -15,6 +15,7 @@ import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { ResponsiveContainer, AreaChart as RecAreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import * as math from 'mathjs';
 import { estimateModel } from '../../lib/econometrics/estimators';
@@ -509,7 +510,7 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
                   )}
                 </p>
               </div>
-              <CodeExportPanel title="Propensity-Score Matching Replication Code" code={matchingCode} />
+              <CodeExportPanel title="Propensity-Score Matching Replication Code" code={matchingCode} spec={createCanonicalAnalysisSpec({ module: 'treatment-effects', family: 'matching', estimator: 'matching', outcome: outcomeVar, predictors: [treatVar, ...covariates], datasetPath: treatmentFile, options: { treatment: treatVar, covariates, method: 'nearest', replacement: true } })} />
             </div>
           )}
 

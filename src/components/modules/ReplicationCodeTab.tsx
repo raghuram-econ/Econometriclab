@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Terminal, Copy, Check, FileDown, BookOpen } from 'lucide-react';
 import { ModelHistoryItem } from '../../types';
 import { ReplicationCodeAgent } from '../shared/ReplicationCodeAgent';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -162,11 +164,32 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
     return { yVar, xVars, modelType, options };
   };
 
-  const { yVar, xVars, modelType, options } = parseSpecification(activeRun);
+  const { yVar: parsedYVar, xVars: parsedXVars, modelType, options: parsedOptions } = parseSpecification(activeRun);
   const candidateFilePath = (activeRun.filePath || 'dataset.csv')
     .replace(/^Uploaded:\s*/, '')
     .replace(/\\/g, '/');
   const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'dataset.csv';
+  const auditEstimator = modelType === 'limited'
+    ? parsedOptions.limitedType || 'logit'
+    : modelType === 'causal'
+      ? parsedOptions.causalType || 'did'
+      : modelType;
+  const analysisSpec = createCanonicalAnalysisSpec({
+    module: String(activeRun.module || ''),
+    family: modelType,
+    estimator: auditEstimator,
+    outcome: parsedYVar,
+    predictors: parsedXVars,
+    datasetPath: safeFilePath,
+    robust: parsedOptions.robust,
+    correction: parsedOptions.seType,
+    clusterVar: parsedOptions.cluster,
+    options: parsedOptions,
+  });
+  const options = analysisSpec.options as Record<string, any>;
+  const yVar = analysisSpec.outcome;
+  const xVars = analysisSpec.predictors;
+  const safeExportPath = analysisSpec.dataset.path || 'dataset.csv';
 
   // Stata replication script builder
   const getStataReplicationCode = () => {
@@ -180,7 +203,7 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
 *====================================================================
 
 * 1. Load Dataset (Ensure your dataset is in Stata's working directory)
-import delimited "${safeFilePath}", clear
+import delimited "${safeExportPath}", clear
 
 `;
 
@@ -432,7 +455,7 @@ library(lmtest)
     code += `
 # 2. Load Dataset (Ensure your dataset is in R's active working directory)
 # setwd("path/to/your/folder")
-df <- read.csv(file.choose())
+df <- read.csv("${safeExportPath}")
 
 `;
 
@@ -711,13 +734,10 @@ summary(ol_model)
   };
 
   const isExportSupported = !options.unsupportedModuleType;
-  const activeScript = lang === 'stata' ? getStataReplicationCode() : getRReplicationCode();
-  const auditEstimator = modelType === 'limited'
-    ? options.limitedType || 'logit'
-    : modelType === 'causal'
-      ? options.causalType || 'did'
-      : modelType;
   const auditLanguage = lang === 'r' ? 'r' : 'stata';
+  const activeScript = modelType === 'ols'
+    ? generateOlsReplicationCode(analysisSpec, auditLanguage)
+    : lang === 'stata' ? getStataReplicationCode() : getRReplicationCode();
   const filename = lang === 'stata' ? 'replicate_analysis.do' : 'replicate_analysis.R';
 
   const handleCopy = () => {
@@ -820,11 +840,7 @@ summary(ol_model)
         <ReplicationCodeAgent
           language={auditLanguage}
           code={activeScript}
-          estimator={auditEstimator}
-          outcome={yVar}
-          predictors={xVars}
-          robust={options.robust}
-          clusterVar={options.cluster}
+          spec={analysisSpec}
         />
       )}
 

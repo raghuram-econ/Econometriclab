@@ -10,6 +10,8 @@ import { runFixedEffects, runRandomEffects, runHausmanTest } from '../../lib/eco
 import { estimateModel } from '../../lib/econometrics/estimators';
 import { useStore } from '../../store/useStore';
 import { sanitizeMath } from '../../lib/sanitizeMath';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 
 interface ResultsProps {
   results: any | null;
@@ -614,31 +616,38 @@ export default function RegressionResultsTable({
     code += `df <- read.csv("${safeFilePath}")\n\n`;
 
     specs.forEach((spec, idx) => {
+      const analysisSpec = createCanonicalAnalysisSpec({
+        module: 'regression-results-table',
+        family: spec.modelType || 'ols',
+        outcome: spec.dependentVar || dependentVar,
+        predictors: spec.xVariables || [],
+        datasetPath: currentDataset?.name || 'dataset.csv',
+        robust: !!spec.options?.robust,
+        correction: spec.options?.seType,
+        clusterVar: spec.options?.clusterVar,
+        options: spec.options || {},
+      });
       code += `# --- Estimation of Model (${idx + 1}) ---\n`;
-      const formula = `${dependentVar} ~ ${spec.xVariables.join(' + ')}`;
+      const formula = `${analysisSpec.outcome} ~ ${analysisSpec.predictors.join(' + ')}`;
       const panelIdVar = spec.options?.panelId || entityId || 'id';
       const panelTimeVar = spec.options?.timeId || timeId || 'year';
-      if (spec.modelType === 'panel_fe') {
+      if (analysisSpec.family === 'panel_fe') {
         code += `model_${idx + 1} <- plm(${formula}, data = df, index = c("${panelIdVar}", "${panelTimeVar}"), model = "within")\n`;
         if (spec.options?.clusterVar) {
           code += `# Clustered standard errors by ${spec.options.clusterVar}\n`;
           code += `coeftest(model_${idx + 1}, vcov = plm::vcovHC(model_${idx + 1}, cluster = "group"))\n`;
         }
-      } else if (spec.modelType === 'panel_re') {
+      } else if (analysisSpec.family === 'panel_re') {
         code += `model_${idx + 1} <- plm(${formula}, data = df, index = c("${panelIdVar}", "${panelTimeVar}"), model = "random")\n`;
+      } else if (analysisSpec.family === 'ols') {
+        code += generateOlsReplicationCode(analysisSpec, 'r', `model_${idx + 1}`, false);
       } else {
-        code += `model_${idx + 1} <- lm(${formula}, data = df)\n`;
-        if (spec.options?.clusterVar) {
-          code += `# Clustered standard errors by ${spec.options.clusterVar}\n`;
-          code += `# NOTE: vcovHC() does not support clustering; vcovCL() is the correct\n`;
-          code += `# function for clustered SEs on an lm object.\n`;
-          code += `coeftest(model_${idx + 1}, vcov = vcovCL(model_${idx + 1}, cluster = df$${spec.options.clusterVar}))\n`;
-        } else if (spec.options?.robust) {
-          code += `# Robust standard errors (White/HC1)\n`;
-          code += `coeftest(model_${idx + 1}, vcov = vcovHC(model_${idx + 1}, type = "HC1"))\n`;
-        }
+        code += `# No replication template is registered for ${analysisSpec.family}; model ${idx + 1} was not substituted.\n`;
       }
-      code += `print(summary(model_${idx + 1}))\n\n`;
+      if (analysisSpec.family === 'panel_fe' || analysisSpec.family === 'panel_re') {
+        code += `print(summary(model_${idx + 1}))\n`;
+      }
+      code += '\n';
     });
 
     navigator.clipboard.writeText(code).then(() => {

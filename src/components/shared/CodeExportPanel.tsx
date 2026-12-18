@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import { Check, Code2, Copy } from 'lucide-react';
+import { CanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export type CodeLanguage = 'R' | 'Stata' | 'Python';
 
 interface CodeExportPanelProps {
   title: string;
   code: Record<CodeLanguage, string>;
+  spec: CanonicalAnalysisSpec;
 }
 
-export default function CodeExportPanel({ title, code }: CodeExportPanelProps) {
+export default function CodeExportPanel({ title, code, spec }: CodeExportPanelProps) {
   const [language, setLanguage] = useState<CodeLanguage>('R');
   const [copied, setCopied] = useState(false);
 
@@ -45,6 +48,13 @@ export default function CodeExportPanel({ title, code }: CodeExportPanelProps) {
         </div>
       </div>
       <pre className="max-h-[28rem] overflow-auto whitespace-pre-wrap p-4 text-[11px] leading-relaxed text-slate-200"><code>{code[language]}</code></pre>
+      <div className="px-4 pb-4">
+        <ReplicationCodeAgent
+          language={language === 'R' ? 'r' : language === 'Stata' ? 'stata' : 'python'}
+          code={code[language]}
+          spec={spec}
+        />
+      </div>
       <p className="border-t border-slate-800 px-4 py-2 text-[10px] text-slate-400">R scripts prompt you to choose a CSV. Stata and Python scripts use the dataset filename shown in the code.</p>
     </section>
   );

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Terminal, Copy, Check, ChevronDown, ChevronUp, FileCode } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
@@ -18,6 +19,7 @@ export interface ShowCodeProps {
       instruments?: string[];
       orders?: [number, number, number]; // [p, d, q] for ARIMA
       cutoff?: number; // left-censoring point for Tobit
+      limitedType?: string;
     };
   };
 }
@@ -27,7 +29,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   const [activeTab, setActiveTab] = useState<'stata' | 'r' | 'python'>('stata');
   const [copied, setCopied] = useState(false);
 
-  const { modelType, yVariable, xVariables, filePath, options = {} } = parameters;
+  const { modelType: inputModelType, yVariable, xVariables, filePath, options: inputOptions = {} } = parameters;
   // filePath is a UI display label when present (e.g. "Uploaded: wage1.csv"),
   // not a raw filename, and backslashes in a Windows path break R's parser --
   // strip the prefix and normalize slashes the same way as the other
@@ -36,10 +38,30 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
     .replace(/^Uploaded:\s*/, '')
     .replace(/\\/g, '/');
   const safeFilePath = /\.csv$/i.test(candidateFilePath) ? candidateFilePath : 'your_data.csv';
-  const y = yVariable || 'y';
-  const xVars = xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3'];
-  const robust = options.robust ?? false;
-  const clusterVar = options.clusterVar;
+  const defaultY = yVariable || 'y';
+  const defaultXVars = xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3'];
+  const analysisSpec = createCanonicalAnalysisSpec({
+    module: inputModelType,
+    family: inputModelType,
+    estimator: inputOptions.limitedType || inputModelType,
+    outcome: defaultY,
+    predictors: defaultXVars,
+    datasetPath: safeFilePath,
+    robust: inputOptions.robust,
+    correction: inputOptions.seType,
+    clusterVar: inputOptions.clusterVar,
+    options: inputOptions,
+  });
+  const modelType = analysisSpec.family as ShowCodeProps['parameters']['modelType'];
+  const options = {
+    ...(analysisSpec.options as NonNullable<ShowCodeProps['parameters']['options']>),
+    robust: analysisSpec.inference.mode === 'robust',
+    clusterVar: analysisSpec.inference.cluster,
+  };
+  const y = analysisSpec.outcome;
+  const xVars = analysisSpec.predictors;
+  const robust = analysisSpec.inference.mode === 'robust';
+  const clusterVar = analysisSpec.inference.cluster;
   const panelId = options.panelId || 'id';
   const timeId = options.timeId || 'time';
   const instruments = options.instruments || ['z1', 'z2'];
@@ -716,11 +738,7 @@ print(results.summary())`;
           <ReplicationCodeAgent
             language={activeTab}
             code={activeCode}
-            estimator={modelType}
-            outcome={y}
-            predictors={xVars}
-            robust={robust}
-            clusterVar={clusterVar}
+            spec={analysisSpec}
           />
         </div>
       )}

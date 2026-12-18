@@ -15,6 +15,7 @@ import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { runCoxPH } from '../../services/apiClient';
 import { calculateKM } from '../../lib/econometrics/survival';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
@@ -497,7 +498,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
                   </div>
                 </div>
               </div>
-              <CodeExportPanel title="Kaplan–Meier Replication Code" code={kmCode} />
+              <CodeExportPanel title="Kaplan–Meier Replication Code" code={kmCode} spec={createCanonicalAnalysisSpec({ module: 'survival-analysis', family: 'kaplan-meier', estimator: 'kaplan_meier', outcome: timeVar, predictors: [eventVar, ...(groupVar !== 'None' ? [groupVar] : [])], datasetPath: survivalFile, options: { timeVar, eventVar, groupVar } })} />
             </div>
           )}
 
@@ -591,7 +592,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
               <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 text-[11px] text-stone-600 font-serif leading-relaxed">
                 A hazard ratio above 1 means the covariate raises the instantaneous risk of the event (shorter survival); below 1 means it lowers the risk (longer survival). Significance markers: * p&lt;0.1, ** p&lt;0.05, *** p&lt;0.01.
               </div>
-              <CodeExportPanel title="Cox Proportional Hazards Replication Code" code={coxCode} />
+              <CodeExportPanel title="Cox Proportional Hazards Replication Code" code={coxCode} spec={createCanonicalAnalysisSpec({ module: 'survival-analysis', family: 'cox', estimator: 'survival_cox', outcome: timeVar, predictors: [eventVar, ...coxCovars], datasetPath: survivalFile, options: { timeVar, eventVar, covariates: coxCovars } })} />
             </div>
           )}
         </div>
