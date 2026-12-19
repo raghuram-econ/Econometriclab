@@ -373,11 +373,12 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
 
   const handleUseDataset = () => {
     if (!fileName || rows.length === 0) return;
+    const isSingleColumn = headers.length === 1;
     if (!selectedY) {
       addToast('error', 'Selection Required', 'Please specify a dependent variable (Y).');
       return;
     }
-    if (selectedX.length === 0) {
+    if (!isSingleColumn && selectedX.length === 0) {
       addToast('error', 'Selection Required', 'Please select at least one exogenous regressor (X).');
       return;
     }
@@ -425,8 +426,8 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
 
     addToast('success', 'Workspace Activated', `Loaded and regularized "${fileName}" with ${rows.length} observations.`);
     
-    // Smooth transition to linear models
-    setActiveModule('ols');
+    // Route single-column univariate series to Time Series / ARIMA, multi-column to Linear Models
+    setActiveModule(isSingleColumn ? 'arima' : 'ols');
   };
 
   return (
@@ -700,7 +701,11 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block font-mono">Independent Regressors (X)</label>
                 <div className="border border-slate-200 rounded-xl p-3 max-h-48 overflow-y-auto space-y-1.5 custom-scrollbar bg-slate-50/50">
-                  {headers.filter(h => h !== selectedY).map(h => {
+                  {headers.filter(h => h !== selectedY).length === 0 ? (
+                    <p className="text-[11px] font-serif italic text-slate-500 p-1">
+                      Univariate dataset (1 column) — ready for ARIMA, ARCH/GARCH, or Unit Root tests without X predictors.
+                    </p>
+                  ) : headers.filter(h => h !== selectedY).map(h => {
                     const active = selectedX.includes(h);
                     return (
                       <button
@@ -742,9 +747,9 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
                           β_{i+1}(<span className="text-indigo-600 font-bold">{x}</span>)
                         </span>
                       ))
-                    ) : (
+                    ) : headers.length > 1 ? (
                       <span className="text-slate-400 italic"> + ...</span>
-                    )}
+                    ) : null}
                     <span className="text-slate-400 mx-1">+</span>
                     <span className="text-slate-500 font-bold">u_i</span>
                   </div>
@@ -754,10 +759,10 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
               {/* Action Onboarding Button */}
               <button
                 onClick={handleUseDataset}
-                disabled={!selectedY || selectedX.length === 0}
+                disabled={!selectedY || (headers.length > 1 && selectedX.length === 0)}
                 className={cn(
                   "w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm shadow transition-all cursor-pointer",
-                  (!selectedY || selectedX.length === 0)
+                  (!selectedY || (headers.length > 1 && selectedX.length === 0))
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200/40"
                     : "bg-blue-600 hover:bg-blue-700 text-white hover:shadow-md hover:scale-[1.01]"
                 )}

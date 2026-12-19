@@ -173,8 +173,12 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
     setIsCointRunning(true);
     setCointError(null);
     try {
+      const rows = activeDataset.data || [];
+      if (rows.length === 0) {
+        throw new Error("Observation rows are not loaded for the active dataset. Please re-upload or assemble the CSV in Data Upload.");
+      }
       const alignedData: number[][] = [];
-      const validRows = activeDataset.data.filter((row: any) => {
+      const validRows = rows.filter((row: any) => {
         return cointVars.every(v => {
           const val = parseFloat(row[v]);
           return !isNaN(val) && isFinite(val);
@@ -233,7 +237,11 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
     setIsEngleRunning(true);
     setCointError(null);
     try {
-      const validRows = activeDataset.data.filter((row: any) =>
+      const rows = activeDataset.data || [];
+      if (rows.length === 0) {
+        throw new Error("Observation rows are not loaded for the active dataset. Please re-upload or assemble the CSV in Data Upload.");
+      }
+      const validRows = rows.filter((row: any) =>
         cointVars.every(v => { const val = parseFloat(row[v]); return !isNaN(val) && isFinite(val); })
       );
       if (validRows.length < 15) {
@@ -268,12 +276,18 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
     if (!activeDataset || !varY1) return;
     if (modelType === 'var' && !varY2) return;
 
+    const rawRows = activeDataset.data;
+    if (!Array.isArray(rawRows) || rawRows.length === 0) {
+      alert("Observation rows are not loaded for the active dataset. Please re-upload or assemble the CSV in Data Upload.");
+      return;
+    }
+
     // Research-grade path: fit GARCH on the Python backend via the `arch` package.
     if (modelType === 'garch' && researchGradeGarch) {
       setIsRunning(true);
       (async () => {
         try {
-          const series1 = activeDataset.data.map(r => parseFloat(r[varY1])).filter(v => !isNaN(v));
+          const series1 = rawRows.map(r => parseFloat(r[varY1])).filter(v => !isNaN(v));
           if (series1.length < 20) throw new Error('Need at least 20 observations for GARCH estimation.');
           const res = await runGARCHPy({ series: series1, p: 1, q: 1 });
           const mean1 = series1.reduce((s, v) => s + v, 0) / series1.length;
@@ -306,8 +320,8 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
 
     setTimeout(() => {
       try {
-        const d1 = activeDataset.data.map(row => parseFloat(row[varY1])).filter(v => !isNaN(v));
-        const d2 = activeDataset.data.map(row => parseFloat(row[varY2])).filter(v => !isNaN(v));
+        const d1 = rawRows.map(row => parseFloat(row[varY1])).filter(v => !isNaN(v));
+        const d2 = rawRows.map(row => parseFloat(row[varY2])).filter(v => !isNaN(v));
 
         const len = Math.min(d1.length, d2.length);
         if (len < 10) throw new Error("At least 10 observations required.");
@@ -742,7 +756,7 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                   </div>
                   <div className="bg-stone-50 border border-stone-100 p-4 rounded-xl text-center">
                     <span className="text-[10px] font-mono font-bold uppercase text-stone-400 block">Unconditional Volatility</span>
-                    <span className="text-lg font-mono font-bold text-stone-800">{results.unconditionalVol.toFixed(4)}</span>
+                    <span className="text-lg font-mono font-bold text-stone-800">{Number.isFinite(results.unconditionalVol) ? results.unconditionalVol.toFixed(4) : 'N/A'}</span>
                   </div>
                 </div>
               )}
@@ -755,9 +769,16 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                 <p className="text-xs text-stone-700 leading-relaxed font-serif italic">
                   {results.type === 'var' ? (
                     `Equation estimates demonstrate the lag feedback. The coefficients in Equation 1 determine if past changes in ${results.varY2} statistically predict current changes in ${results.varY1} after controlling for the lags of ${results.varY1}. This forms the foundation of Granger-Causality testing.`
-                  ) : (
-                    `GARCH(1,1) estimates are covariance-stationary because the ARCH and GARCH sum (α + β = ${(results.alpha + results.beta).toFixed(3)}) is strictly less than 1. The high GARCH parameter β indicates persistent volatility clusters; once shocked, variance takes a long time to decay back to its unconditional mean.`
-                  )}
+                  ) : (() => {
+                    const persistenceVal = (results.alpha ?? 0) + (results.beta ?? 0);
+                    const stationarityNote = persistenceVal < 1
+                      ? `GARCH(1,1) estimates are covariance-stationary because the ARCH and GARCH sum (α + β = ${persistenceVal.toFixed(3)}) is strictly less than 1.`
+                      : `GARCH(1,1) persistence (α + β = ${persistenceVal.toFixed(3)}) is at or above 1 (IGARCH / non-stationary variance), so unconditional variance is undefined.`;
+                    const clusteringNote = (results.beta ?? 0) >= 0.5
+                      ? ' The high GARCH parameter β indicates persistent volatility clusters; once shocked, variance takes a long time to decay back to its unconditional mean.'
+                      : ' The low GARCH parameter β indicates limited volatility persistence, so variance shocks decay quickly.';
+                    return `${stationarityNote}${clusteringNote}`;
+                  })()}
                 </p>
               </div>
 
