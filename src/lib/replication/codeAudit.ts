@@ -114,6 +114,36 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
     python: /\bVAR\s*\(/i,
     stata: /^\s*var\s+/im,
   },
+  unit_root: {
+    r: /\b(?:ur\.df|ur\.kpss|ur\.pp|adf\.test|kpss\.test|pp\.test)\s*\(/i,
+    python: /\b(?:adfuller|kpss|PhillipsPerron)\s*\(/i,
+    stata: /^\s*(?:dfuller|kpss|pperron)\s+/im,
+  },
+  adf: {
+    r: /\b(?:ur\.df|adf\.test)\s*\(/i,
+    python: /\badfuller\s*\(/i,
+    stata: /^\s*dfuller\s+/im,
+  },
+  kpss: {
+    r: /\b(?:ur\.kpss|kpss\.test)\s*\(/i,
+    python: /\bkpss\s*\(/i,
+    stata: /^\s*kpss\s+/im,
+  },
+  pp: {
+    r: /\b(?:ur\.pp|pp\.test)\s*\(/i,
+    python: /\bPhillipsPerron\s*\(/i,
+    stata: /^\s*pperron\s+/im,
+  },
+  cointegration: {
+    r: /\b(?:ur\.df\s*\(\s*residuals|ca\.po)\b/i,
+    python: /\bcoint\s*\(/i,
+    stata: /^\s*egranger\s+/im,
+  },
+  johansen: {
+    r: /\bca\.jo\s*\(/i,
+    python: /\bcoint_johansen\s*\(/i,
+    stata: /^\s*vecrank\s+/im,
+  },
   garch: {
     r: /\bugarchfit\s*\(/i,
     python: /\barch_model\s*\(/i,
@@ -274,6 +304,7 @@ function hasListwiseDrop(code: string, language: ReplicationLanguage): boolean {
 
 const PANEL_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re']);
 const PANEL_OR_POOLED_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re', 'pooled']);
+const ADV_TS_ESTIMATORS = new Set(['unit_root', 'adf', 'kpss', 'pp', 'cointegration', 'johansen', 'var', 'garch']);
 
 function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; timeId: string } {
   const panelId = typeof spec.options.panelId === 'string' && spec.options.panelId.trim()
@@ -385,11 +416,15 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
   const estimatorPattern = estimatorPatterns[estimatorKey]?.[input.language];
   const estimatorPassed = Boolean(estimatorPattern?.test(executable));
   const { panelId, timeId } = getPanelIndexVars(input.spec);
+  const seriesVars = Array.isArray(input.spec.options.seriesVars)
+    ? input.spec.options.seriesVars.map(v => String(v).trim()).filter(Boolean)
+    : [];
   const requiredVariables = [
     input.spec.outcome,
     ...input.spec.predictors,
+    ...(ADV_TS_ESTIMATORS.has(estimatorKey) ? seriesVars : []),
     ...(PANEL_ESTIMATORS.has(estimatorKey) ? [panelId, timeId] : []),
-    ...(estimatorKey === 'arima' && timeId ? [timeId] : []),
+    ...((estimatorKey === 'arima' || ADV_TS_ESTIMATORS.has(estimatorKey)) && timeId ? [timeId] : []),
   ].filter(Boolean);
   const missingVariables = [...new Set(requiredVariables)].filter(variable => !containsIdentifier(executable, variable));
   const checks: ReplicationCodeCheck[] = [
@@ -432,7 +467,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     });
   }
 
-  if (estimatorKey === 'ols' || estimatorKey === 'quantile' || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey) || estimatorKey === 'arima') {
+  if (estimatorKey === 'ols' || estimatorKey === 'quantile' || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey) || estimatorKey === 'arima' || ADV_TS_ESTIMATORS.has(estimatorKey)) {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
       label: 'Consistent complete-case sample',
@@ -535,6 +570,146 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
         detail: forecastPassed
           ? `Generates ${horizon}-step out-of-sample forecasts with intervals.`
           : 'Expected out-of-sample h-step forecast command was not detected.',
+      });
+    }
+  }
+
+  if (input.language === 'stata' && ADV_TS_ESTIMATORS.has(estimatorKey)) {
+    const hasTsset = /^\s*tsset\s+/im.test(executable);
+    checks.push({
+      label: 'Stata active tsset',
+      passed: hasTsset,
+      detail: hasTsset
+        ? 'Time-series structure is declared with an active tsset command.'
+        : 'Add an active (uncommented) tsset command before running time-series estimators in Stata.',
+    });
+  }
+
+  if (estimatorKey === 'unit_root' || estimatorKey === 'adf' || estimatorKey === 'kpss' || estimatorKey === 'pp') {
+    const resolvedTestType = estimatorKey !== 'unit_root'
+      ? estimatorKey
+      : typeof input.spec.options.testType === 'string'
+        ? input.spec.options.testType.trim().toLowerCase()
+        : 'adf';
+    const testPattern = resolvedTestType === 'kpss'
+      ? (input.language === 'r' ? /\bur\.kpss\s*\(/i : input.language === 'python' ? /\bkpss\s*\(/i : /^\s*kpss\s+/im)
+      : resolvedTestType === 'pp'
+        ? (input.language === 'r' ? /\bur\.pp\s*\(/i : input.language === 'python' ? /\bPhillipsPerron\s*\(/i : /^\s*pperron\s+/im)
+        : (input.language === 'r' ? /\bur\.df\s*\(/i : input.language === 'python' ? /\badfuller\s*\(/i : /^\s*dfuller\s+/im);
+    const subTestPassed = testPattern.test(executable);
+    checks.push({
+      label: 'Unit-root test specification',
+      passed: subTestPassed,
+      detail: subTestPassed
+        ? `Matches ${resolvedTestType.toUpperCase()} unit-root procedure.`
+        : `Expected ${resolvedTestType.toUpperCase()} command for ${input.language} was not found.`,
+    });
+
+    const rawLag = input.spec.options.lags ?? input.spec.options.lagLength;
+    const expectedLag = typeof rawLag === 'number' && Number.isInteger(rawLag) && rawLag >= 0 ? rawLag : 1;
+    const lagPattern = input.language === 'r'
+      ? new RegExp(`(?:lags|use\\.lag)\\s*=\\s*${expectedLag}\\b`, 'i')
+      : input.language === 'python'
+        ? new RegExp(`(?:maxlag|nlags|lags)\\s*=\\s*${expectedLag}\\b`, 'i')
+        : new RegExp(`(?:lags|maxlag)\\s*\\(\\s*${expectedLag}\\s*\\)`, 'i');
+    const lagPassed = lagPattern.test(executable);
+    checks.push({
+      label: 'Unit-root lag order',
+      passed: lagPassed,
+      detail: lagPassed
+        ? `Uses lag order p = ${expectedLag}.`
+        : `Expected lag order p = ${expectedLag} was not detected.`,
+    });
+  }
+
+  if (estimatorKey === 'cointegration') {
+    const rawLag = input.spec.options.lags ?? input.spec.options.lagLength;
+    const expectedLag = typeof rawLag === 'number' && Number.isInteger(rawLag) && rawLag >= 0 ? rawLag : 1;
+    const lagPattern = input.language === 'r'
+      ? new RegExp(`\\blags\\s*=\\s*${expectedLag}\\b`, 'i')
+      : input.language === 'python'
+        ? new RegExp(`\\bmaxlag\\s*=\\s*${expectedLag}\\b`, 'i')
+        : new RegExp(`\\blags\\s*\\(\\s*${expectedLag}\\s*\\)`, 'i');
+    const lagPassed = lagPattern.test(executable);
+    checks.push({
+      label: 'Engle-Granger lag order',
+      passed: lagPassed,
+      detail: lagPassed
+        ? `Uses augmentation lag p = ${expectedLag}.`
+        : `Expected lag p = ${expectedLag} was not detected.`,
+    });
+  }
+
+  if (estimatorKey === 'johansen') {
+    const rawK = input.spec.options.lags;
+    const rawDiff = input.spec.options.kArDiff ?? input.spec.options.k_ar_diff ?? input.spec.options.lagDiffs;
+    const expectedK = typeof rawK === 'number' && Number.isInteger(rawK) && rawK >= 2
+      ? rawK
+      : typeof rawDiff === 'number' && Number.isInteger(rawDiff) && rawDiff >= 1
+        ? rawDiff + 1
+        : 2;
+    const expectedDiff = expectedK - 1;
+    const lagPattern = input.language === 'r'
+      ? new RegExp(`\\bK\\s*=\\s*${expectedK}\\b`)
+      : input.language === 'python'
+        ? new RegExp(`\\bk_ar_diff\\s*=\\s*${expectedDiff}\\b`, 'i')
+        : new RegExp(`\\blags\\s*\\(\\s*${expectedK}\\s*\\)`, 'i');
+    const lagPassed = lagPattern.test(executable);
+    checks.push({
+      label: 'Johansen lag convention parity',
+      passed: lagPassed,
+      detail: lagPassed
+        ? `Aligns level lag K = ${expectedK} with Python k_ar_diff = ${expectedDiff}.`
+        : `Expected ${input.language === 'python' ? `k_ar_diff = ${expectedDiff}` : `K = ${expectedK}`} was not detected.`,
+    });
+  }
+
+  if (estimatorKey === 'var') {
+    const rawLag = input.spec.options.lags ?? input.spec.options.lagOrder;
+    const expectedLag = typeof rawLag === 'number' && Number.isInteger(rawLag) && rawLag >= 1 ? rawLag : 1;
+    const lagPattern = input.language === 'r'
+      ? new RegExp(`\\bp\\s*=\\s*${expectedLag}\\b`, 'i')
+      : input.language === 'python'
+        ? new RegExp(`\\.fit\\s*\\(\\s*(?:maxlags\\s*=\\s*${expectedLag}|${expectedLag})\\b`, 'i')
+        : new RegExp(`\\blags\\s*\\(\\s*1\\s*\\/\\s*${expectedLag}\\s*\\)`, 'i');
+    const lagPassed = lagPattern.test(executable);
+    checks.push({
+      label: 'VAR(p) lag order',
+      passed: lagPassed,
+      detail: lagPassed
+        ? `Matches requested VAR(${expectedLag}) lag order.`
+        : `Expected VAR lag order p = ${expectedLag} was not detected.`,
+    });
+  }
+
+  if (estimatorKey === 'garch') {
+    const rawOrder = Array.isArray(input.spec.options.garchOrder) && input.spec.options.garchOrder.length === 2
+      ? input.spec.options.garchOrder
+      : [1, 1];
+    const p = Number.isInteger(Number(rawOrder[0])) ? Number(rawOrder[0]) : 1;
+    const q = Number.isInteger(Number(rawOrder[1])) ? Number(rawOrder[1]) : 1;
+    const orderPassed = input.language === 'r'
+      ? new RegExp(`garchOrder\\s*=\\s*c\\s*\\(\\s*${p}\\s*,\\s*${q}\\s*\\)`, 'i').test(executable)
+      : input.language === 'python'
+        ? new RegExp(`\\bp\\s*=\\s*${p}\\b`, 'i').test(executable) && new RegExp(`\\bq\\s*=\\s*${q}\\b`, 'i').test(executable)
+        : (p === 0 || new RegExp(`\\barch\\s*\\(\\s*1\\s*\\/\\s*${p}\\s*\\)`, 'i').test(executable))
+          && (q === 0 || new RegExp(`\\bgarch\\s*\\(\\s*1\\s*\\/\\s*${q}\\s*\\)`, 'i').test(executable));
+    checks.push({
+      label: 'GARCH(p, q) order',
+      passed: orderPassed,
+      detail: orderPassed
+        ? `Matches requested GARCH(${p}, ${q}) order.`
+        : `Expected GARCH(${p}, ${q}) order was not detected.`,
+    });
+
+    if (input.language === 'python') {
+      const noRescale = /\brescale\s*=\s*False\b/i.test(executable);
+      checks.push({
+        label: 'Python GARCH rescale=False',
+        passed: noRescale,
+        detail: noRescale
+          ? 'Passes rescale=False so parameter scale matches R rugarch and Stata arch.'
+          : 'Add rescale=False to arch_model(...) so Python does not silently rescale the series.',
       });
     }
   }

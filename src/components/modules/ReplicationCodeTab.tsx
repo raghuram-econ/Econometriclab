@@ -7,6 +7,7 @@ import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
 import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
+import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -31,7 +32,7 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
   const parseSpecification = (item: ModelHistoryItem) => {
     let yVar = 'y';
     let xVars: string[] = [];
-    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'causal' | 'limited' = 'ols';
+    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'limited' = 'ols';
     let options: any = {};
 
     const spec = item.specification || '';
@@ -162,6 +163,112 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
           options.missingCodes = item.results.missingCodes;
         }
       }
+    } else if (moduleLower === 'adv-timeseries' || moduleLower === 'advanced_timeseries' || moduleLower === 'advanced-time-series') {
+      const res = item.results || {};
+      const rawType = String(res.tsType || res.type || '').trim().toLowerCase();
+      let resolvedSub: 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' = 'var';
+      if (rawType === 'johansen' || rawType === 'cointegration' || rawType === 'garch' || rawType === 'unit_root') {
+        resolvedSub = rawType;
+      } else if (rawType === 'var') {
+        resolvedSub = 'var';
+      } else if (/johansen/i.test(spec)) {
+        resolvedSub = 'johansen';
+      } else if (/engle|coint/i.test(spec)) {
+        resolvedSub = 'cointegration';
+      } else if (/garch/i.test(spec)) {
+        resolvedSub = 'garch';
+      } else if (/unit.?root|adf|kpss|phillips/i.test(spec)) {
+        resolvedSub = 'unit_root';
+      }
+
+      modelType = resolvedSub;
+      if (res.timeId || res.timeVar) {
+        options.timeId = res.timeId || res.timeVar;
+      }
+      if (res.missingCodes !== undefined) {
+        options.missingCodes = res.missingCodes;
+      }
+
+      if (resolvedSub === 'garch') {
+        const garchMatch = spec.match(/GARCH\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)\s*(?:on|:)?\s*(.+)$/i);
+        yVar = String(res.variable || res.varY1 || (garchMatch?.[3] ?? '')).trim() || 'y';
+        xVars = [];
+        options.garchOrder = Array.isArray(res.garchOrder) && res.garchOrder.length === 2
+          ? res.garchOrder
+          : garchMatch
+            ? [parseInt(garchMatch[1] ?? '1', 10), parseInt(garchMatch[2] ?? '1', 10)]
+            : [1, 1];
+        options.meanModel = res.meanModel || 'constant';
+        options.distribution = res.distribution || 'normal';
+      } else if (resolvedSub === 'unit_root') {
+        const urMatch = spec.match(/(ADF|KPSS|PP|PHILLIPS)\s+(?:on|:)?\s*(.+)$/i);
+        yVar = String(res.variable || res.selectedVar || (urMatch?.[2] ?? '')).trim() || 'y';
+        xVars = [];
+        const rawUrTest = String(res.testType || urMatch?.[1] || 'adf').toLowerCase();
+        options.testType = rawUrTest === 'kpss' ? 'kpss' : (rawUrTest === 'pp' || rawUrTest === 'phillips') ? 'pp' : 'adf';
+        options.lags = typeof res.lags === 'number' ? res.lags : 1;
+        options.trend = res.trend || 'constant';
+      } else if (resolvedSub === 'johansen') {
+        const listFromRes = Array.isArray(res.seriesVars)
+          ? res.seriesVars
+          : Array.isArray(res.cointVars)
+            ? res.cointVars
+            : [];
+        const parsedList = spec.split(/[:|]/).pop()?.split(',').map(s => s.trim()).filter(Boolean) || [];
+        const series = (listFromRes.length >= 2 ? listFromRes : parsedList.length >= 2 ? parsedList : ['y1', 'y2']).map(String);
+        yVar = series[0]!;
+        xVars = series.slice(1);
+        options.seriesVars = series;
+        options.lags = typeof res.lags === 'number'
+          ? res.lags
+          : typeof res.kArDiff === 'number'
+            ? res.kArDiff + 1
+            : 2;
+        options.trend = res.trend || (res.detOrder === -1 ? 'none' : res.detOrder === 1 ? 'trend' : 'constant');
+      } else if (resolvedSub === 'cointegration') {
+        const listFromRes = Array.isArray(res.seriesVars)
+          ? res.seriesVars
+          : Array.isArray(res.cointVars)
+            ? res.cointVars
+            : [];
+        const parsedList = spec.split(/[:|]/).pop()?.split(',').map(s => s.trim()).filter(Boolean) || [];
+        const series = (listFromRes.length >= 2 ? listFromRes : parsedList.length >= 2 ? parsedList : ['y', 'x1']).map(String);
+        yVar = String(res.outcome || series[0]!);
+        xVars = Array.isArray(res.predictors) && res.predictors.length > 0
+          ? res.predictors.map(String)
+          : series.slice(1);
+        options.seriesVars = [yVar, ...xVars];
+        options.lags = typeof res.lags === 'number' ? res.lags : 1;
+        options.trend = res.trend || 'constant';
+      } else {
+        const listFromRes = Array.isArray(res.seriesVars)
+          ? res.seriesVars
+          : [res.varY1, res.varY2].filter(Boolean);
+        const varMatch = spec.match(/VAR\(\s*(\d+)\s*\)\s*(?:on|:)?\s*(.+)$/i);
+        const parsedList = (varMatch?.[2] ?? '').split(/[,+]/).map(s => s.trim()).filter(Boolean);
+        const series = (listFromRes.length >= 2 ? listFromRes : parsedList.length >= 2 ? parsedList : ['y1', 'y2']).map(String);
+        yVar = series[0]!;
+        xVars = series.slice(1);
+        options.seriesVars = series;
+        options.lags = typeof res.lagOrder === 'number'
+          ? res.lagOrder
+          : typeof res.lags === 'number'
+            ? res.lags
+            : varMatch
+              ? parseInt(varMatch[1] ?? '1', 10)
+              : 1;
+        options.trend = res.trend || 'constant';
+        if (res.includeGranger !== undefined) options.includeGranger = !!res.includeGranger;
+        if (typeof res.irfHorizon === 'number') options.irfHorizon = res.irfHorizon;
+      }
+    } else if (moduleLower === 'stat-tests' && ['stationarity', 'kpss', 'phillips'].includes(String(item.results?.testType || '').toLowerCase())) {
+      modelType = 'unit_root';
+      const rawType = String(item.results?.testType || 'stationarity').toLowerCase();
+      yVar = String(item.results?.selectedVar || 'y').trim() || 'y';
+      xVars = [];
+      options.testType = rawType === 'kpss' ? 'kpss' : rawType === 'phillips' ? 'pp' : 'adf';
+      options.lags = typeof item.results?.lags === 'number' ? item.results.lags : 1;
+      options.trend = item.results?.trend || 'constant';
     } else if (moduleLower === 'causal') {
       modelType = 'causal';
       if (item.results) {
@@ -902,8 +1009,13 @@ summary(ol_model)
     };
   };
 
+  const isAdvTsModel = modelType === 'unit_root'
+    || modelType === 'cointegration'
+    || modelType === 'johansen'
+    || modelType === 'var'
+    || modelType === 'garch';
   const auditLanguage = lang;
-  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima'
+  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel
     ? getPythonReplicationCode()
     : null;
   const unsupportedTarget = options.unsupportedModuleType || pythonResult?.unsupportedTarget;
@@ -916,11 +1028,13 @@ summary(ol_model)
         ? generatePanelReplicationCode(analysisSpec, auditLanguage)
         : modelType === 'arima'
           ? generateArimaReplicationCode(analysisSpec, auditLanguage)
-          : lang === 'stata'
-            ? getStataReplicationCode()
-            : lang === 'r'
-              ? getRReplicationCode()
-              : pythonResult!.code;
+          : isAdvTsModel
+            ? generateAdvancedTimeSeriesCode(analysisSpec, auditLanguage)
+            : lang === 'stata'
+              ? getStataReplicationCode()
+              : lang === 'r'
+                ? getRReplicationCode()
+                : pythonResult!.code;
   const filename = lang === 'stata'
     ? 'replicate_analysis.do'
     : lang === 'r'

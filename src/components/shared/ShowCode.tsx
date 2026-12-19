@@ -6,11 +6,12 @@ import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
 import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
+import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
   parameters: {
-    modelType: "ols" | "quantile" | "logit" | "probit" | "panel_fe" | "panel_re" | "iv" | "arima" | "survival_cox" | "poisson" | "negbin" | "tobit";
+    modelType: "ols" | "quantile" | "logit" | "probit" | "panel_fe" | "panel_re" | "iv" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch" | "survival_cox" | "poisson" | "negbin" | "tobit";
     yVariable: string;
     xVariables: string[];
     filePath?: string;
@@ -35,6 +36,16 @@ export interface ShowCodeProps {
       includeConstant?: boolean;
       includeDrift?: boolean;
       confidenceLevel?: number;
+      testType?: 'adf' | 'kpss' | 'pp';
+      lags?: number;
+      kArDiff?: number;
+      trend?: 'none' | 'constant' | 'trend';
+      seriesVars?: string[];
+      garchOrder?: [number, number];
+      meanModel?: 'constant' | 'zero';
+      distribution?: 'normal' | 't';
+      includeGranger?: boolean;
+      irfHorizon?: number;
       cutoff?: number; // left-censoring point for Tobit
       limitedType?: string;
     };
@@ -47,8 +58,9 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   const [copied, setCopied] = useState(false);
 
   const { modelType: inputModelType, yVariable, xVariables, filePath, options: inputOptions = {} } = parameters;
-  const defaultY = yVariable || 'y';
-  const defaultXVars = inputModelType === 'arima'
+  const advTsTypes = new Set(['unit_root', 'cointegration', 'johansen', 'var', 'garch']);
+  const defaultY = yVariable || (Array.isArray(inputOptions.seriesVars) && inputOptions.seriesVars[0]) || 'y';
+  const defaultXVars = inputModelType === 'arima' || advTsTypes.has(inputModelType)
     ? (xVariables || [])
     : (xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3']);
   const normalizedOptions = (inputModelType === 'panel_fe' || inputModelType === 'panel_re')
@@ -95,10 +107,10 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   // Single-pass tokenizer so HTML attributes never collide with #, quotes, or keywords
   const highlightCode = (code: string, language: 'stata' | 'r' | 'python') => {
     const tokenRegex = language === 'stata'
-      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in)\b/gm
+      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort|dfuller|pperron|kpss|egranger|vecrank|var|vargranger|varstable|arch|irf|create|table)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in|lags|maxlag|notrend|trend|nocons|distribution|arch|garch|oirf|impulse|response|step|replace)\b/gm
       : language === 'r'
-        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length)\b/g
-        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time)\b/g;
+        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length|urca|ur\.df|ur\.kpss|ur\.pp|ca\.jo|vars|VAR|causality|irf|rugarch|ugarchspec|ugarchfit|show|likelihood|infocriteria|seq_len|as\.numeric)\b/g
+        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time|adfuller|kpss|PhillipsPerron|coint|coint_johansen|VAR|arch_model|test_causality|irf|to_numpy|astype|rescale)\b/g;
 
     const nodes: React.ReactNode[] = [];
     let lastIndex = 0;
@@ -666,6 +678,15 @@ print(results.summary())`;
     }
     if (modelType === 'arima') {
       return generateArimaReplicationCode(analysisSpec, activeTab);
+    }
+    if (
+      modelType === 'unit_root'
+      || modelType === 'cointegration'
+      || modelType === 'johansen'
+      || modelType === 'var'
+      || modelType === 'garch'
+    ) {
+      return generateAdvancedTimeSeriesCode(analysisSpec, activeTab);
     }
     let raw: string;
     switch (activeTab) {

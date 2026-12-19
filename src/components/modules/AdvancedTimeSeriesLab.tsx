@@ -16,8 +16,7 @@ import { generateMasterDataset } from '../../lib/dataGenerators';
 import { runJohansen, runCointegration, runGARCHPy } from '../../services/apiClient';
 import { runGARCH, runGrangerCausality, runVAR } from '../../lib/econometrics/arima';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
-import CodeExportPanel from '../shared/CodeExportPanel';
-import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import ShowCode from '../shared/ShowCode';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface AdvancedTimeSeriesLabProps {
@@ -122,21 +121,6 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
   const [engleResults, setEngleResults] = useState<any | null>(null);
   const [isEngleRunning, setIsEngleRunning] = useState<boolean>(false);
 
-  const tsFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
-  const tsVarsR = results?.type === 'var' ? `c("${results.varY1}", "${results.varY2}")` : `"${varY1}"`;
-  const tsVarsStata = results?.type === 'var' ? `${results.varY1} ${results.varY2}` : varY1;
-  const tsVarsPy = results?.type === 'var' ? `"${results.varY1}", "${results.varY2}"` : `"${varY1}"`;
-  const tsOrder = results?.lagOrder || 1;
-  const tsCode = results?.type === 'var' ? {
-    R: `# install.packages("vars")\nlibrary(vars)\ndata <- read.csv(file.choose())\nY <- data[${tsVarsR}]\nmodel <- VAR(Y, p = ${tsOrder}, type = "const")\nsummary(model)\nroots(model)`,
-    Stata: `import delimited "${tsFile}", clear\nvar ${tsVarsStata}, lags(1/${tsOrder})\nvarstable`,
-    Python: `import pandas as pd\nfrom statsmodels.tsa.api import VAR\ndf = pd.read_csv("${tsFile}")\nmodel = VAR(df[[${tsVarsPy}]].dropna()).fit(${tsOrder}, trend="c")\nprint(model.summary())\nprint("Stable:", model.is_stable())`,
-  } : {
-    R: `# install.packages("rugarch")\nlibrary(rugarch)\ndata <- read.csv(file.choose())\nspec <- ugarchspec(variance.model = list(model = "sGARCH", garchOrder = c(1, 1)), mean.model = list(armaOrder = c(0, 0)), distribution.model = "norm")\nfit <- ugarchfit(spec, data = data$${varY1})\nshow(fit)`,
-    Stata: `import delimited "${tsFile}", clear\narch ${varY1}, arch(1) garch(1)`,
-    Python: `# pip install arch\nimport pandas as pd\nfrom arch import arch_model\ndf = pd.read_csv("${tsFile}")\nmodel = arch_model(df["${varY1}"].dropna(), mean="Constant", vol="GARCH", p=1, q=1, dist="normal")\nfit = model.fit(disp="off")\nprint(fit.summary())`,
-  };
-
   React.useEffect(() => {
     if (numericVariables.length > 1) {
       if (!varY1 || !numericVariables.includes(varY1)) {
@@ -213,6 +197,26 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
       });
 
       setCointResults(res);
+      if (onRunComplete) {
+        const trendMap: Record<number, 'none' | 'constant' | 'trend'> = {
+          [-1]: 'none',
+          0: 'constant',
+          1: 'trend',
+        };
+        onRunComplete(
+          {
+            ...res,
+            tsType: 'johansen',
+            seriesVars: cointVars,
+            cointVars,
+            kArDiff: cointLags,
+            lags: cointLags + 1,
+            detOrder: cointDet,
+            trend: trendMap[cointDet] || 'constant',
+          },
+          `Johansen Cointegration (K=${cointLags + 1}): ${cointVars.join(', ')}`,
+        );
+      }
     } catch (err: any) {
       console.error("Cointegration Error:", err);
       setCointError(err.message || "Failed to run Johansen Cointegration test.");
@@ -238,6 +242,21 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
       const series = validRows.map((row: any) => cointVars.map(v => parseFloat(row[v])));
       const res = await runCointegration({ series, seriesNames: cointVars });
       setEngleResults(res);
+      if (onRunComplete) {
+        onRunComplete(
+          {
+            ...res,
+            tsType: 'cointegration',
+            outcome: cointVars[0],
+            predictors: cointVars.slice(1),
+            seriesVars: cointVars,
+            cointVars,
+            lags: 1,
+            trend: 'constant',
+          },
+          `Engle-Granger Cointegration: ${cointVars[0]} ~ ${cointVars.slice(1).join(' + ')}`,
+        );
+      }
     } catch (err: any) {
       setCointError(err.message || "Failed to run Engle-Granger cointegration test.");
     } finally {
@@ -261,14 +280,19 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
           const vol: number[] = res.conditionalVolatility || [];
           const volSeries = vol.map((v: number, idx: number) => ({ time: idx, residual: (series1[idx] ?? mean1) - mean1, volatility: v }));
           const denom = 1 - (res.alpha || 0) - (res.beta || 0);
-          setResults({
-            type: 'garch', n: res.nobs ?? series1.length, variable: varY1,
+          const garchPayload = {
+            type: 'garch', tsType: 'garch', n: res.nobs ?? series1.length, variable: varY1,
+            garchOrder: [1, 1], meanModel: 'constant', distribution: 'normal',
             omega: res.omega, alpha: res.alpha, beta: res.beta, persistence: res.persistence,
             logLik: res.logLik, aic: res.aic, bic: res.bic,
             unconditionalVol: denom > 1e-8 ? Math.sqrt((res.omega || 0) / denom) : NaN,
             engine: 'python', volSeries,
-          });
+          };
+          setResults(garchPayload);
           setActiveTab('results');
+          if (onRunComplete) {
+            onRunComplete(garchPayload, `GARCH(1,1): ${varY1}`);
+          }
         } catch (err: any) {
           alert(err?.message || 'Python GARCH failed. Ensure the backend is running and you are signed in.');
         } finally {
@@ -360,19 +384,29 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
             };
           } catch (_e) { granger = null; }
 
-          setResults({
+          const varPayload = {
             type: 'var',
+            tsType: 'var',
             n: len - lagOrder,
             lagOrder,
+            lags: lagOrder,
+            trend: 'constant',
+            includeGranger: true,
+            irfHorizon: 8,
             granger,
             varY1,
             varY2,
+            seriesVars: [varY1, varY2],
             equations: varRes.equations,
             aic: varRes.aic,
             bic: varRes.bic,
             irfData
-          });
+          };
+          setResults(varPayload);
           setActiveTab('results');
+          if (onRunComplete) {
+            onRunComplete(varPayload, `VAR(${lagOrder}): ${varY1}, ${varY2}`);
+          }
         }
         else {
           // ARCH / GARCH(1,1) fitted by maximum likelihood via the certified
@@ -392,10 +426,14 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
           const denom = 1 - garch.alpha - garch.beta;
           const unconditionalVol = denom > 1e-8 ? Math.sqrt(garch.omega / denom) : NaN;
 
-          setResults({
+          const garchPayload = {
             type: 'garch',
+            tsType: 'garch',
             n: len,
             variable: varY1,
+            garchOrder: [1, 1],
+            meanModel: 'constant',
+            distribution: 'normal',
             omega: garch.omega,
             alpha: garch.alpha,
             beta: garch.beta,
@@ -405,8 +443,12 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
             bic: garch.bic,
             unconditionalVol,
             volSeries
-          });
+          };
+          setResults(garchPayload);
           setActiveTab('results');
+          if (onRunComplete) {
+            onRunComplete(garchPayload, `GARCH(1,1): ${varY1}`);
+          }
         }
       } catch (err: any) {
         alert(err.message || "An error occurred during Time Series estimation.");
@@ -718,6 +760,28 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                   )}
                 </p>
               </div>
+
+              <ShowCode
+                parameters={{
+                  modelType: results.type === 'var' ? 'var' : 'garch',
+                  yVariable: results.type === 'var' ? results.varY1 : (results.variable || varY1),
+                  xVariables: results.type === 'var' ? [results.varY2] : [],
+                  filePath: activeDataset?.name,
+                  options: results.type === 'var'
+                    ? {
+                        seriesVars: [results.varY1, results.varY2],
+                        lags: results.lagOrder || 1,
+                        trend: 'constant',
+                        includeGranger: Boolean(results.granger),
+                        irfHorizon: 8,
+                      }
+                    : {
+                        garchOrder: [1, 1],
+                        meanModel: 'constant',
+                        distribution: 'normal',
+                      },
+                }}
+              />
             </div>
           )}
 
@@ -791,7 +855,27 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                   </div>
                 </div>
               )}
-              <CodeExportPanel title={results.type === 'var' ? 'VAR Replication Code' : 'GARCH Replication Code'} code={tsCode} spec={createCanonicalAnalysisSpec({ module: 'advanced-time-series', family: results.type, estimator: results.type, outcome: results.type === 'var' ? results.varY1 : varY1, predictors: results.type === 'var' ? [results.varY2] : [], datasetPath: tsFile, options: { lagOrder: tsOrder } })} />
+              <ShowCode
+                parameters={{
+                  modelType: results.type === 'var' ? 'var' : 'garch',
+                  yVariable: results.type === 'var' ? results.varY1 : (results.variable || varY1),
+                  xVariables: results.type === 'var' ? [results.varY2] : [],
+                  filePath: activeDataset?.name,
+                  options: results.type === 'var'
+                    ? {
+                        seriesVars: [results.varY1, results.varY2],
+                        lags: results.lagOrder || 1,
+                        trend: 'constant',
+                        includeGranger: Boolean(results.granger),
+                        irfHorizon: 8,
+                      }
+                    : {
+                        garchOrder: [1, 1],
+                        meanModel: 'constant',
+                        distribution: 'normal',
+                      },
+                }}
+              />
             </div>
           )}
 
@@ -917,6 +1001,19 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                         ? `p < 0.05: reject the null of no cointegration — ${cointVars.join(', ')} share a stable long-run relationship.`
                         : `p >= 0.05: fail to reject the null of no cointegration — no evidence of a long-run equilibrium among these series.`}
                     </p>
+                    <ShowCode
+                      parameters={{
+                        modelType: 'cointegration',
+                        yVariable: cointVars[0] || '',
+                        xVariables: cointVars.slice(1),
+                        filePath: activeDataset?.name,
+                        options: {
+                          seriesVars: cointVars,
+                          lags: 1,
+                          trend: 'constant',
+                        },
+                      }}
+                    />
                   </div>
                 )}
                 {!cointResults && !isCointRunning && !cointError ? (
@@ -1150,6 +1247,20 @@ export default function AdvancedTimeSeriesLab({ dataset: propDataset, onRunCompl
                         </div>
                       </div>
                     )}
+                    <ShowCode
+                      parameters={{
+                        modelType: 'johansen',
+                        yVariable: cointVars[0] || '',
+                        xVariables: cointVars.slice(1),
+                        filePath: activeDataset?.name,
+                        options: {
+                          seriesVars: cointVars,
+                          lags: cointLags + 1,
+                          kArDiff: cointLags,
+                          trend: cointDet === -1 ? 'none' : cointDet === 1 ? 'trend' : 'constant',
+                        },
+                      }}
+                    />
                   </div>
                 ) : null}
               </div>
