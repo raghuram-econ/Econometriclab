@@ -250,7 +250,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
       />
 
       {!activeDataset ? (
-        <div className="p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
+        <div className="p-6 sm:p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
           <Heart className="w-12 h-12 text-indigo-500 mx-auto animate-pulse" />
           <h3 className="text-lg font-serif font-bold text-stone-900">Active Dataset Required</h3>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
@@ -276,7 +276,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-6 py-2.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all flex-1 sm:flex-initial whitespace-nowrap justify-center sm:justify-start ${
+                  className={`flex items-center gap-2 px-4 sm:px-6 py-2.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all flex-1 sm:flex-initial whitespace-nowrap justify-center sm:justify-start ${
                     activeTab === tab.id ? "bg-white text-indigo-600 shadow-sm" : "text-stone-500 hover:text-stone-700"
                   }`}
                 >
@@ -407,7 +407,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
 
               {/* Informative description */}
               <div className="lg:col-span-8 space-y-6">
-                <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+                <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
                   <h4 className="text-lg font-serif font-bold text-stone-900">Understanding Kaplan-Meier Survival Analysis</h4>
                   <p className="text-xs text-stone-600 leading-relaxed font-serif">
                     Unemployment spell and clinical study timelines present a unique econometric challenge: some individuals remain in the state until the very end of the research study. This is called **right-censoring**. 
@@ -421,10 +421,10 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
           )}
 
           {activeTab === 'curves' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-8">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-8">
               <div className="border-b border-stone-100 pb-4">
                 <h4 className="text-lg font-serif font-bold text-stone-900">Kaplan-Meier Survival Probability Steps</h4>
-                <p className="text-xs text-stone-500 font-mono mt-1">
+                <p className="text-xs text-stone-500 font-mono mt-1 break-words">
                   Time Variable: {results.timeVar} | Event Indicator: {results.eventVar} 
                   {results.groupVar && ` | Stratified by: ${results.groupVar}`}
                 </p>
@@ -502,7 +502,7 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
           )}
 
           {activeTab === 'table' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <h4 className="text-lg font-serif font-bold text-stone-900">Life Attrition Table Output</h4>
               
               {results.type === 'single' ? (
@@ -530,17 +530,17 @@ export default function SurvivalAnalysisLab({ dataset: propDataset, onRunComplet
                 </div>
               ) : (
                 <div className="bg-stone-50 p-6 rounded-xl border border-stone-100 text-center text-xs text-stone-500 font-serif">
-                   लाइफ table is only detailed in single curve mode. Switch your stratifying variable to "None" to output detailed survival tables.
+                   Life table is only detailed in single curve mode. Switch your stratifying variable to "None" to output detailed survival tables.
                 </div>
               )}
             </div>
           )}
 
           {activeTab === 'cox' && coxResults && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <div className="border-b border-stone-100 pb-4">
                 <h4 className="text-lg font-serif font-bold text-stone-900">Cox Proportional Hazards Model</h4>
-                <p className="text-xs text-stone-500 font-mono mt-1">
+                <p className="text-xs text-stone-500 font-mono mt-1 break-words">
                   Duration: {timeVar} | Event: {eventVar} | Covariates: {coxCovars.join(', ')}
                 </p>
               </div>

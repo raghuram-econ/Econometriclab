@@ -123,7 +123,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
 
   if (!dataset) {
     return (
-      <div className="p-12 text-center bg-stone-50 border border-dashed border-stone-200 rounded-2xl max-w-2xl mx-auto my-12">
+      <div className="p-6 sm:p-12 text-center bg-stone-50 border border-dashed border-stone-200 rounded-2xl max-w-2xl mx-auto my-12">
         <Binary className="w-12 h-12 text-stone-300 mx-auto mb-4 animate-pulse" />
         <h3 className="text-lg font-bold text-stone-700">Dataset Required</h3>
         <p className="text-sm text-stone-500 font-serif italic max-w-md mx-auto mt-2">
@@ -334,11 +334,11 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
             Analyze discrete choices, corner solution outcomes, and ranked scales using maximum likelihood frameworks.
           </p>
         </div>
-        <div className="flex gap-1.5 bg-stone-100 p-1 rounded-xl w-fit">
+        <div className="flex gap-1.5 bg-stone-100 p-1 rounded-xl w-full sm:w-fit max-w-full overflow-x-auto custom-scrollbar">
           <button
             onClick={() => setActiveTab('logitprobit')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'logitprobit' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -347,7 +347,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
           <button
             onClick={() => setActiveTab('tobit')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'tobit' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -356,7 +356,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
           <button
             onClick={() => setActiveTab('ordered')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'ordered' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -447,7 +447,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
 
           <div className="lg:col-span-8 space-y-6">
             {!lpResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <Percent className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No Probability Model Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Enter your dichotomous dependent variable to solve the Maximum Likelihood parameters.</p>
@@ -686,7 +686,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
 
           <div className="lg:col-span-8 space-y-6">
             {!tobitResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <Layers className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No Tobit Simulation</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Identify variables that have corner-solution piles (e.g. zeros in income, donation spending) to run estimates.</p>
@@ -706,72 +706,78 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
 
                 {/* Compare OLS systems */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="bg-white border border-stone-200 rounded-2xl p-6">
+                  <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 min-w-0">
                     <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider mb-3">OLS: Entire sample (Biased)</h4>
-                    <table className="journal-table">
-                      <thead>
-                        <tr>
-                          <th>Var</th>
-                          <th>Coeff</th>
-                          <th>p-val</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tobitResult.olsFull.coefficients.map((c: any) => (
-                          <tr key={c.variable}>
-                            <td className="font-mono text-xs">{c.variable}</td>
-                            <td className="text-right">{fmt(c.estimate)}</td>
-                            <td className="text-right">{fmtP(c.pValue)}</td>
+                    <div className="overflow-x-auto">
+                      <table className="journal-table">
+                        <thead>
+                          <tr>
+                            <th>Var</th>
+                            <th>Coeff</th>
+                            <th>p-val</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {tobitResult.olsFull.coefficients.map((c: any) => (
+                            <tr key={c.variable}>
+                              <td className="font-mono text-xs">{c.variable}</td>
+                              <td className="text-right">{fmt(c.estimate)}</td>
+                              <td className="text-right">{fmtP(c.pValue)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
-                  <div className="bg-white border border-stone-200 rounded-2xl p-6">
+                  <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 min-w-0">
                     <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider mb-3">OLS: Uncensored Only (Biased)</h4>
-                    <table className="journal-table">
-                      <thead>
-                        <tr>
-                          <th>Var</th>
-                          <th>Coeff</th>
-                          <th>p-val</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tobitResult.olsUncensored.coefficients.map((c: any) => (
-                          <tr key={c.variable}>
-                            <td className="font-mono text-xs">{c.variable}</td>
-                            <td className="text-right">{fmt(c.estimate)}</td>
-                            <td className="text-right">{fmtP(c.pValue)}</td>
+                    <div className="overflow-x-auto">
+                      <table className="journal-table">
+                        <thead>
+                          <tr>
+                            <th>Var</th>
+                            <th>Coeff</th>
+                            <th>p-val</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {tobitResult.olsUncensored.coefficients.map((c: any) => (
+                            <tr key={c.variable}>
+                              <td className="font-mono text-xs">{c.variable}</td>
+                              <td className="text-right">{fmt(c.estimate)}</td>
+                              <td className="text-right">{fmtP(c.pValue)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
-                  <div className="bg-white border border-stone-200 rounded-2xl p-6 border-l-4 border-l-emerald-500">
+                  <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 border-l-4 border-l-emerald-500 min-w-0">
                     <h4 className="text-xs font-bold text-stone-800 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                       Tobit MLE (Unbiased) <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                     </h4>
-                    <table className="journal-table">
-                      <thead>
-                        <tr>
-                          <th>Var</th>
-                          <th>Coeff</th>
-                          <th>p-val</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tobitResult.tobitMLE.coefficients.map((c: any) => (
-                          <tr key={c.variable} className={c.variable.includes('sigma') ? 'bg-stone-50 italic text-stone-500' : ''}>
-                            <td className="font-mono text-xs">{c.variable}</td>
-                            <td className="text-right">{fmt(c.estimate)}</td>
-                            <td className="text-right">{fmtP(c.pValue)}</td>
+                    <div className="overflow-x-auto">
+                      <table className="journal-table">
+                        <thead>
+                          <tr>
+                            <th>Var</th>
+                            <th>Coeff</th>
+                            <th>p-val</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {tobitResult.tobitMLE.coefficients.map((c: any) => (
+                            <tr key={c.variable} className={c.variable.includes('sigma') ? 'bg-stone-50 italic text-stone-500' : ''}>
+                              <td className="font-mono text-xs">{c.variable}</td>
+                              <td className="text-right">{fmt(c.estimate)}</td>
+                              <td className="text-right">{fmtP(c.pValue)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
 
@@ -848,7 +854,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
 
           <div className="lg:col-span-8 space-y-6">
             {!orderedResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <Layers className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No Ordered Estimate Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Specify ordered response variables (such as survey ratings, credit tiers) to map cutpoint boundaries.</p>
@@ -871,7 +877,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                   <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">
                     Proportional-Odds Ordered Logit Results
                   </h3>
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                     <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">Valid N</span><span className="font-mono font-bold">{orderedResult.n}</span></div>
                     <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">Log-Likelihood</span><span className="font-mono font-bold">{fmt(orderedResult.logLikelihood)}</span></div>
                     <div className="p-3 bg-stone-50 border border-stone-200 rounded-lg"><span className="block text-[9px] uppercase font-bold text-stone-500">LR Ï‡Â² ({orderedResult.lrDf})</span><span className="font-mono font-bold">{fmt(orderedResult.lrStatistic)}</span></div>

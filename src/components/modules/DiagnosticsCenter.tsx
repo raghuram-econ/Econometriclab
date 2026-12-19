@@ -397,7 +397,7 @@ export function DiagnosticsCenter() {
           pitfalls={["Running models blindly without checking assumptions"]}
           example="Checking if your estimated Mincer wage equation suffers from heteroskedasticity."
         />
-        <section className="flex flex-col items-center justify-center py-24 px-6 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
+        <section className="flex flex-col items-center justify-center py-12 sm:py-24 px-5 sm:px-6 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
           <div className="w-16 h-16 bg-white border border-slate-200 rounded-full flex items-center justify-center mb-6 shadow-sm">
             <Activity className="w-8 h-8 text-slate-400" />
           </div>
@@ -528,7 +528,7 @@ export function DiagnosticsCenter() {
                 <div className="flex items-center justify-between opacity-60 mb-1">
                   <span className="text-[9px] font-bold uppercase tracking-wide">{h.module}</span>
                 </div>
-                <p className="font-bold font-serif italic text-[13px]">{h.specification}</p>
+                <p className="font-bold font-serif italic text-[13px] break-words">{h.specification}</p>
                 <p className="text-[9px] mt-1 text-slate-400">N = {h.results.n} | R² = {h.results.rSquared != null ? h.results.rSquared.toFixed(3) : 'N/A'}</p>
               </button>
             ))}
@@ -536,7 +536,7 @@ export function DiagnosticsCenter() {
         </div>
 
         {/* MAIN DISPLAY AREA */}
-        <div className="lg:col-span-9 bg-[#f8f9fa] border border-slate-200 rounded-xl p-8 space-y-6">
+        <div className="lg:col-span-9 bg-[#f8f9fa] border border-slate-200 rounded-xl p-4 sm:p-6 lg:p-8 space-y-6">
           
           {/* ASSUMPTION METRIC TABS */}
           <div className="flex flex-wrap border-b border-slate-200 gap-1 bg-slate-100 p-1 rounded-lg">
@@ -545,7 +545,7 @@ export function DiagnosticsCenter() {
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={cn(
-                  "px-4 py-2 text-[10px] font-bold uppercase tracking-wider font-mono rounded-md transition-all",
+                  "px-3.5 sm:px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider font-mono rounded-md transition-all",
                   activeTab === tab 
                     ? "bg-white text-[#1a2744] shadow-sm border border-slate-200" 
                     : "text-slate-500 hover:text-slate-800"
@@ -585,7 +585,7 @@ export function DiagnosticsCenter() {
                       <div className="w-6 bg-slate-400 rounded-t h-[35%]"></div>
                       <div className="w-6 bg-slate-200 rounded-t h-[15%]"></div>
                     </div>
-                    <div className="flex justify-between font-mono text-[8px] text-slate-500 mt-2">
+                    <div className="flex flex-wrap justify-between gap-x-2 font-mono text-[9px] text-slate-500 mt-2">
                       <span>-3.0 Std Dev (Outliers)</span>
                       <span>Mean = 0.000</span>
                       <span>+3.0 Std Dev</span>
@@ -927,7 +927,7 @@ export function DiagnosticsCenter() {
             {/* 6. MODEL COMPARISON */}
             {activeTab === 'comparison' && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <div className="flex items-center gap-2">
                     <GitCompare className="w-4 h-4 text-blue-600" />
                     <h4 className="text-xs font-bold uppercase tracking-wider text-[#1a2744] font-mono">Model Comparison Matrix</h4>

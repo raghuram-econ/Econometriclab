@@ -204,7 +204,7 @@ export function EmpiricalQuiz() {
                     <button 
                       key={concept}
                       onClick={() => startDynamicQuiz('concept', concept)}
-                      className="p-3 text-[10px] font-bold text-slate-600 bg-white border border-slate-100 rounded-xl hover:border-blue-200 hover:bg-slate-50 transition-all text-center"
+                      className="p-3 text-[10px] font-bold text-slate-600 bg-white border border-slate-100 rounded-xl hover:border-blue-200 hover:bg-slate-50 transition-all text-center break-words"
                     >
                        {concept}
                     </button>
@@ -214,7 +214,7 @@ export function EmpiricalQuiz() {
         </div>
 
         {/* Fallback Info */}
-        <div className="p-8 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 text-center">
+        <div className="p-5 sm:p-8 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 text-center">
            <p className="text-[11px] text-slate-400 font-serif italic">
               AI-generated questions use the configured OpenRouter model. Standard quizzes focus on Gauss-Markov, OVB, and Fixed Effects transformations.
            </p>
@@ -241,17 +241,17 @@ export function EmpiricalQuiz() {
   if (mode === 'finished') {
     return (
       <div className="max-w-3xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-         <div className="card-premium p-16 bg-white border-slate-100 text-center space-y-8 flex flex-col items-center">
+         <div className="card-premium p-6 sm:p-12 md:p-16 bg-white border-slate-100 text-center space-y-8 flex flex-col items-center">
             <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mb-4">
               <Trophy className="w-12 h-12 text-blue-600" />
             </div>
             <div>
-               <h2 className="text-4xl font-black tracking-tighter text-slate-900 mb-2">Quiz Completed!</h2>
+               <h2 className="text-3xl sm:text-4xl font-black tracking-tighter text-slate-900 mb-2">Quiz Completed!</h2>
                <p className="text-slate-500 font-serif italic">Mastery Results: {quizDetails?.value}</p>
             </div>
             
-            <div className="bg-slate-50/50 p-10 rounded-3xl border border-slate-100 w-full max-w-sm space-y-2">
-              <p className="text-6xl font-black text-blue-600 font-mono tracking-tighter">{score} / {quizzes?.length || 0}</p>
+            <div className="bg-slate-50/50 p-6 sm:p-10 rounded-3xl border border-slate-100 w-full max-w-sm space-y-2">
+              <p className="text-4xl sm:text-6xl font-black text-blue-600 font-mono tracking-tighter">{score} / {quizzes?.length || 0}</p>
               <div className="flex items-center justify-center gap-2">
                  <div className={cn(
                     "w-2 h-2 rounded-full",
@@ -302,7 +302,7 @@ export function EmpiricalQuiz() {
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                {quizDetails?.value} <span className="text-slate-300">Workshop Quiz</span>
             </h2>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                <span className="text-[10px] font-bold tracking-widest uppercase px-3 py-1 bg-slate-100 text-slate-500 rounded-full font-mono">
                   Question {currentIdx + 1} of {(quizzes || []).length}
                </span>
@@ -321,7 +321,7 @@ export function EmpiricalQuiz() {
          </div>
       </div>
 
-      <div className="card-premium p-10 bg-white border-slate-100 shadow-sm space-y-8 min-h-[400px] flex flex-col">
+      <div className="card-premium p-5 sm:p-10 bg-white border-slate-100 shadow-sm space-y-8 min-h-[400px] flex flex-col">
         <div className="flex-1 space-y-8">
            <h3 className="text-xl font-bold text-slate-900 leading-snug tracking-tight font-serif italic">
               {quiz.question}
@@ -345,7 +345,7 @@ export function EmpiricalQuiz() {
                 >
                   <span className="flex items-center gap-4">
                      <span className={cn(
-                        "w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-bold font-mono",
+                        "w-6 h-6 shrink-0 rounded-lg flex items-center justify-center text-[10px] font-bold font-mono",
                         selectedOption === null ? "bg-white text-slate-400 border border-slate-100" :
                         i === quiz.correct ? "bg-emerald-100 text-emerald-600" :
                         selectedOption === i ? "bg-red-100 text-red-600" : "bg-slate-50 text-slate-300"
@@ -354,15 +354,15 @@ export function EmpiricalQuiz() {
                      </span>
                      {opt}
                   </span>
-                  {selectedOption !== null && i === quiz.correct && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                  {selectedOption === i && i !== quiz.correct && <XCircle className="w-5 h-5 text-red-500" />}
+                  {selectedOption !== null && i === quiz.correct && <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-500" />}
+                  {selectedOption === i && i !== quiz.correct && <XCircle className="w-5 h-5 shrink-0 text-red-500" />}
                 </button>
               ))}
            </div>
         </div>
 
         {showExplanation && (
-          <div className="mt-10 p-8 bg-blue-50/50 rounded-3xl border border-blue-100 space-y-4 animate-in zoom-in-95 duration-300">
+          <div className="mt-10 p-5 sm:p-8 bg-blue-50/50 rounded-3xl border border-blue-100 space-y-4 animate-in zoom-in-95 duration-300">
              <div className="flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-blue-600" />
                 <span className="text-[10px] font-black uppercase tracking-widest text-blue-800">Conceptual Briefing</span>

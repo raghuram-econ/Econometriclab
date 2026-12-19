@@ -294,11 +294,11 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Time-Series Forecast</h2>
           <p className="text-sm text-slate-500 mt-1 italic font-serif">Estimate Autoregressive models to project future values through time.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
             disabled={isLoading}
             onClick={handleRun}
-            className="btn-primary flex items-center gap-2"
+            className="btn-primary flex items-center justify-center gap-2"
           >
             <Play className="w-4 h-4 fill-current" />
             {isLoading ? 'Projecting...' : 'Run Projection'}
@@ -307,7 +307,7 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
             disabled={isPythonRunning || !targetVar}
             onClick={handleRunPythonBackend}
             title="Full Kalman-filter MLE via statsmodels on the Python backend -- real coefficient standard errors, MA terms of any order, and correctly-derived forecast intervals."
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ShieldCheck className="w-4 h-4" />
             {isPythonRunning ? 'Running on backend...' : 'Run Benchmark-Grade (Python)'}
@@ -398,7 +398,7 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
             <div className="bg-white rounded-lg border border-indigo-100 p-3">
               <p className="text-[10px] uppercase tracking-wide text-slate-400 font-bold">AIC</p>
               <p className="text-sm font-mono font-bold text-slate-900">{formatNum(pythonResult.aic, 4)}</p>
@@ -591,7 +591,7 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
           {!results ? (
             <div className="space-y-6">
               <ModelAssistant dataset={dataset} activeModule="ARIMA" />
-              <div className="card-premium h-full min-h-[300px] flex flex-col items-center justify-center p-20 text-center border-dashed border-slate-200 bg-slate-50/30">
+              <div className="card-premium h-full min-h-[300px] flex flex-col items-center justify-center p-8 sm:p-20 text-center border-dashed border-slate-200 bg-slate-50/30">
                  <div className="p-4 bg-white rounded-full shadow-sm mb-4">
                   <TrendingUp className="w-10 h-10 text-slate-200" />
                  </div>

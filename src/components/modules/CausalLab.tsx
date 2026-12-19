@@ -129,7 +129,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
 
   if (!dataset) {
     return (
-      <div className="p-12 text-center bg-stone-50 border border-dashed border-stone-200 rounded-2xl max-w-2xl mx-auto my-12">
+      <div className="p-6 sm:p-12 text-center bg-stone-50 border border-dashed border-stone-200 rounded-2xl max-w-2xl mx-auto my-12">
         <Target className="w-12 h-12 text-stone-300 mx-auto mb-4 animate-pulse" />
         <h3 className="text-lg font-bold text-stone-700">Dataset Required</h3>
         <p className="text-sm text-stone-500 font-serif italic max-w-md mx-auto mt-2">
@@ -680,11 +680,11 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
             Isolate true structural parameters using Difference-in-Differences, Instrumental Variables, or Sharp RD designs.
           </p>
         </div>
-        <div className="flex gap-1.5 bg-stone-100 p-1 rounded-xl w-fit">
+        <div className="flex gap-1.5 bg-stone-100 p-1 rounded-xl w-full lg:w-fit max-w-full overflow-x-auto custom-scrollbar">
           <button
             onClick={() => setActiveTab('did')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'did' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -693,7 +693,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
           <button
             onClick={() => setActiveTab('iv')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'iv' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -702,7 +702,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
           <button
             onClick={() => setActiveTab('rd')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'rd' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -711,7 +711,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
           <button
             onClick={() => setActiveTab('gmm')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'gmm' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -720,7 +720,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
           <button
             onClick={() => setActiveTab('synth')}
             className={cn(
-              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all",
+              "px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap shrink-0",
               activeTab === 'synth' ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
             )}
           >
@@ -935,7 +935,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
           <div className="lg:col-span-8 space-y-6">
             {didMode === 'staggered' ? (
               !sdidResult ? (
-                <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+                <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                   <GitCommit className="w-10 h-10 text-stone-300 mb-2" />
                   <h4 className="text-sm font-bold text-stone-600">No Staggered DiD Run</h4>
                   <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Specify the unit/time/outcome/cohort variables to estimate ATT(g,t) across treatment cohorts.</p>
@@ -999,7 +999,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
                 </div>
               )
             ) : !didResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <TrendingUp className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No DiD Estimate Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Specify parameters on the left to measure counterfactual policy shifts.</p>
@@ -1212,7 +1212,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
 
           <div className="lg:col-span-8 space-y-6">
             {!ivResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <Binary className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No IV Model Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Specify your target variable, endogenous regressor, and instrument to start the two-stage process.</p>
@@ -1452,7 +1452,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
 
           <div className="lg:col-span-8 space-y-6">
             {!rdResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <Target className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No RD Estimate Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Specify parameters to measure discontinuity and intercept jumps at your running variable's cutoff threshold.</p>
@@ -1728,14 +1728,14 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
 
           <div className="lg:col-span-8 space-y-6">
             {!gmmResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <GitCommit className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No GMM Model Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Select entity, time, and a dependent variable to fit a {gmmType === 'system' ? 'Blundell-Bond system' : 'Arellano-Bond difference'} dynamic panel model.</p>
               </div>
             ) : (
               <div className="space-y-6">
-                <div className={cn("grid gap-4", gmmResult.gmmType === 'system' ? "grid-cols-2 md:grid-cols-5" : "grid-cols-2 md:grid-cols-3")}>
+                <div className={cn("grid gap-4", gmmResult.gmmType === 'system' ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "grid-cols-2 md:grid-cols-3")}>
                   <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-center">
                     <span className="text-[10px] uppercase font-mono tracking-widest text-stone-400 block">Observations</span>
                     <span className="text-xl font-serif font-bold text-stone-800">{gmmResult.n_obs ?? '—'}</span>
@@ -1853,7 +1853,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
                 </select>
                 {scUnitVar && <p className="text-[9px] text-stone-400 mt-1">All other units become the donor pool.</p>}
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="text-[9px] font-bold text-stone-500 uppercase tracking-widest block mb-1">Pre-start</label>
                   <input type="number" value={scPreStart} onChange={e => setScPreStart(e.target.value)} className="w-full bg-stone-50 border border-stone-200 rounded-lg p-2 text-xs font-bold text-stone-800" />
@@ -1887,7 +1887,7 @@ export default function CausalLab({ dataset, onRunComplete }: CausalLabProps) {
 
           <div className="lg:col-span-8 space-y-6">
             {!scResult ? (
-              <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
+              <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-full flex flex-col justify-center items-center">
                 <Target className="w-10 h-10 text-stone-300 mb-2" />
                 <h4 className="text-sm font-bold text-stone-600">No Synthetic Control Run</h4>
                 <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">Select a treated unit and pre/post windows to construct its synthetic counterfactual from the donor pool.</p>

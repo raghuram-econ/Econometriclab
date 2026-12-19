@@ -822,8 +822,8 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
           {/* Active Data Area */}
           <div className="lg:col-span-8 space-y-6">
              <div className="card-premium overflow-hidden">
-                <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex items-center justify-between">
-                   <div className="flex bg-slate-200/50 p-1 rounded-lg">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                   <div className="flex bg-slate-200/50 p-1 rounded-lg overflow-x-auto max-w-full">
                       {[
                         { id: 'preview', label: 'Preview' },
                         { id: 'stats', label: 'Stats' },
@@ -835,7 +835,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                           key={t.id}
                           onClick={() => setActiveTab(t.id as any)}
                           className={cn(
-                            "px-4 py-1 text-[10px] font-bold uppercase tracking-widest rounded-md transition-all",
+                            "px-3 sm:px-4 py-2 min-h-[40px] text-[10px] font-bold uppercase tracking-widest rounded-md transition-all whitespace-nowrap shrink-0",
                             activeTab === t.id ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
                           )}
                         >
@@ -843,17 +843,17 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                         </button>
                       ))}
                    </div>
-                   <div className="flex items-center gap-3">
+                   <div className="flex flex-wrap items-center gap-3 shrink-0">
                      <button 
                        onClick={() => setIsRawDataModalOpen(true)}
-                       className="text-[10px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors"
+                       className="text-[10px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors min-h-[36px]"
                      >
                        <Eye className="w-3.5 h-3.5" /> View Full Raw Data
                      </button>
-                     <span className="text-slate-200">|</span>
+                     <span className="text-slate-200 hidden sm:inline">|</span>
                      <button 
                        onClick={() => onDatasetChange(null)}
-                       className="text-[10px] font-bold text-red-500 hover:underline flex items-center gap-1.5"
+                       className="text-[10px] font-bold text-red-500 hover:underline flex items-center gap-1.5 min-h-[36px]"
                      >
                        <Trash2 className="w-3.5 h-3.5" /> Purge Matrix
                      </button>
@@ -870,7 +870,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                 )}
 
                 {activeTab === 'correlation' && (
-                  <div className="p-8 animate-in fade-in duration-300 min-h-[400px]">
+                  <div className="p-4 sm:p-8 animate-in fade-in duration-300 min-h-[400px]">
                     <div className="flex justify-end mb-4">
                       <button 
                         onClick={handleDownloadCorrelation}
@@ -886,7 +886,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                             <tr>
                               <th className="p-2"></th>
                               {currentDataset.variables.filter(v => v.type === 'numeric').map(v => (
-                                <th key={v.name} className="p-2 text-[8px] font-mono uppercase tracking-tighter text-slate-400 -rotate-45 h-16 w-16 align-bottom border-b border-slate-100">
+                                <th key={v.name} className="p-2 text-[8px] font-mono uppercase tracking-tighter text-slate-400 -rotate-45 h-20 w-16 align-bottom border-b border-slate-100 whitespace-nowrap overflow-hidden text-ellipsis max-w-[72px]" title={v.name}>
                                   {v.name}
                                 </th>
                               ))}
@@ -919,7 +919,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                 )}
 
                 {activeTab === 'stats' && (
-                   <div className="p-8 animate-in fade-in duration-300 min-h-[400px]">
+                   <div className="p-4 sm:p-8 animate-in fade-in duration-300 min-h-[400px]">
                       <div className="flex justify-end mb-6">
                         <button 
                           onClick={handleDownloadSummaryStats}
@@ -948,13 +948,13 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                 )}
 
                 {activeTab === 'power' && (
-                  <div className="p-8 animate-in fade-in duration-300 min-h-[400px]">
+                  <div className="p-4 sm:p-8 animate-in fade-in duration-300 min-h-[400px]">
                     <PowerAnalysisLab dataset={currentDataset} />
                   </div>
                 )}
 
                 {activeTab === 'batch' && (
-                  <div className="p-8 animate-in fade-in duration-300 min-h-[400px]">
+                  <div className="p-4 sm:p-8 animate-in fade-in duration-300 min-h-[400px]">
                     <BatchProcessingLab />
                   </div>
                 )}
@@ -968,7 +968,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                 </div>
              </div>
 
-             <div className="card-premium p-8 bg-blue-50/30 border-blue-100 flex items-center justify-between">
+             <div className="card-premium p-4 sm:p-8 bg-blue-50/30 border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-blue-600 rounded-xl">
                     <Database className="w-5 h-5 text-white" />
@@ -1034,7 +1034,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                                    newVars[i] = { ...v, type: newType };
                                    onDatasetChange({ ...currentDataset, variables: newVars });
                                  }}
-                                 className="text-[10px] font-bold text-blue-600 hover:bg-blue-50 px-3 py-1 rounded-md border border-blue-100 transition-all opacity-0 group-hover:opacity-100"
+                                 className="text-[10px] font-bold text-blue-600 hover:bg-blue-50 px-3 py-2 min-h-[36px] rounded-md border border-blue-100 transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 whitespace-nowrap"
                                >
                                  Switch to {v.type === 'numeric' ? 'Categorical' : 'Numeric'}
                                </button>
@@ -1059,8 +1059,8 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                      <div key={`${v.name}-${idx}`} className="flex items-center gap-3 px-4 py-2 bg-white rounded-lg border border-orange-100/50 shadow-sm">
                         <span className="text-[11px] font-bold text-slate-700">{v.name}</span>
                         <div className="flex gap-2 ml-2 border-l border-orange-100/50 pl-3">
-                          <button onClick={() => handleTransform(v.name, 'ln')} className="text-orange-600 font-bold text-[10px] hover:underline min-h-[32px] px-1">LN</button>
-                          <button onClick={() => handleTransform(v.name, 'sq')} className="text-orange-600 font-bold text-[10px] hover:underline min-h-[32px] px-1">SQR</button>
+                          <button onClick={() => handleTransform(v.name, 'ln')} className="text-orange-600 font-bold text-[10px] hover:underline min-h-[40px] px-2">LN</button>
+                          <button onClick={() => handleTransform(v.name, 'sq')} className="text-orange-600 font-bold text-[10px] hover:underline min-h-[40px] px-2">SQR</button>
                         </div>
                      </div>
                    ))}
@@ -1177,14 +1177,14 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between pt-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                           <p className="text-[10px] text-slate-500 font-serif italic">
                             Select desired cleaning filters and execute to dynamically clean the active dataset workspace.
                           </p>
                           <button 
                             onClick={handleApplyCleaning}
                             disabled={loading || totalIssues === 0 || (handleMissingMode === 'do-nothing' && handleOutliersMode === 'do-nothing' && handleConstantsMode === 'do-nothing')}
-                            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[10px] font-bold uppercase tracking-widest rounded-lg transition-colors shadow-md"
+                            className="px-5 py-2.5 min-h-[40px] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[10px] font-bold uppercase tracking-widest rounded-lg transition-colors shadow-md shrink-0"
                           >
                             Apply Cleaning Operations
                           </button>
@@ -1256,7 +1256,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center justify-between pt-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                     <p className="text-[10px] text-slate-500 font-serif italic">
                       {imputationConfig.variable ? (
                         <>Missing values in <strong>{imputationConfig.variable}</strong> will be estimated using the <strong>{imputationConfig.method}</strong> technique.</>
@@ -1265,7 +1265,7 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                     <button 
                       onClick={handleImpute}
                       disabled={!imputationConfig.variable || (imputationConfig.method === 'regression' && !imputationConfig.predictor) || loading}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[10px] font-bold uppercase tracking-widest rounded-lg transition-colors shadow-sm"
+                      className="px-4 py-2.5 min-h-[40px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[10px] font-bold uppercase tracking-widest rounded-lg transition-colors shadow-sm shrink-0"
                     >
                       Fill Gaps
                     </button>
@@ -1273,13 +1273,13 @@ export default function DataLab({ onDatasetChange, currentDataset, onRunComplete
                 </div>
              </div>
 
-             <div className="card-premium p-8">
-                <div className="flex items-center justify-between mb-8">
+             <div className="card-premium p-4 sm:p-8">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 sm:mb-8">
                    <div className="space-y-1">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 font-mono">Structural Execution</h3>
                       <p className="text-[11px] text-slate-400 italic">Confirm your choices to finalize the data preparation gate.</p>
                    </div>
-                   <button onClick={handleAnalyzeData} className="btn-primary flex items-center gap-2">
+                   <button onClick={handleAnalyzeData} className="btn-primary flex items-center justify-center gap-2 min-h-[40px] shrink-0">
                      <CheckCircle2 className="w-3.5 h-3.5" /> Initialize Empirical Session
                    </button>
                 </div>

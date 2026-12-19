@@ -265,7 +265,7 @@ export default function Templates({ onSelect }: TemplatesProps) {
           <Zap className="w-3 h-3" />
           Empirical Research Engine
         </div>
-        <h1 className="text-5xl md:text-6xl font-black text-slate-950 tracking-tighter uppercase font-sans leading-none">
+        <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-slate-950 tracking-tighter uppercase font-sans leading-none">
           The Research <span className="text-blue-600">Commons</span>
         </h1>
         <p className="text-lg md:text-xl text-slate-500 font-serif italic max-w-3xl mx-auto leading-relaxed">
@@ -275,13 +275,13 @@ export default function Templates({ onSelect }: TemplatesProps) {
 
       {/* Research Blueprint Section */}
       <section className="px-4 mb-20 animate-in slide-in-from-bottom-4 duration-700 delay-150">
-        <div className="card-premium p-8 bg-slate-950 border-none relative overflow-hidden group">
+        <div className="card-premium p-5 sm:p-8 bg-slate-950 border-none relative overflow-hidden group">
           <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none group-hover:opacity-20 transition-opacity duration-700">
             <Sparkles className="w-32 h-32 text-blue-400 rotate-12" />
           </div>
 
           <div className="relative z-10">
-            <div className="flex items-center justify-between mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-blue-500/20 rounded-lg">
                   <FileText className="w-5 h-5 text-blue-400" />
@@ -360,7 +360,7 @@ export default function Templates({ onSelect }: TemplatesProps) {
       </section>
 
       <section className="px-4">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-10">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4 mb-10">
           <div className="flex items-center gap-3">
             <h2 className="text-[11px] font-bold uppercase tracking-[0.3em] text-slate-950">Structural Repository</h2>
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -386,7 +386,7 @@ export default function Templates({ onSelect }: TemplatesProps) {
       </section>
 
       {/* Footer Section - Design Standard */}
-      <section className="relative overflow-hidden rounded-3xl bg-slate-950 text-white p-12 lg:p-20 shadow-2xl mt-24">
+      <section className="relative overflow-hidden rounded-3xl bg-slate-950 text-white p-6 sm:p-12 lg:p-20 shadow-2xl mt-24">
          <div className="absolute top-0 right-0 p-12 opacity-5 pointer-events-none">
             <GraduationCap className="w-64 h-64 rotate-12" />
          </div>
@@ -395,7 +395,7 @@ export default function Templates({ onSelect }: TemplatesProps) {
                <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 rounded-full text-[10px] font-bold uppercase tracking-widest text-blue-400">
                  Protocol Standards
                </div>
-               <h3 className="font-serif italic text-4xl lg:text-5xl font-light leading-tight">The Scientific <br />Workflow Invariant</h3>
+               <h3 className="font-serif italic text-2xl sm:text-4xl lg:text-5xl font-light leading-tight">The Scientific <br />Workflow Invariant</h3>
                <p className="text-base text-slate-400 font-serif leading-relaxed max-w-md">
                   Econometrics is a discipline of verification. This platform enforces a four-stage identification sequence -- audit, identify, stress-test, document -- on every model you run.
                </p>

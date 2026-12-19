@@ -302,7 +302,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
       />
 
       {!activeDataset ? (
-        <div className="p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
+        <div className="p-6 sm:p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
           <FlaskConical className="w-12 h-12 text-indigo-500 mx-auto animate-pulse" />
           <h3 className="text-lg font-serif font-bold text-stone-900">Active Dataset Required</h3>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
@@ -432,9 +432,9 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
           {/* Test Results and Diagnostic Dashboard */}
           <div className="lg:col-span-8 space-y-6">
             {testResult ? (
-              <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
-                <div className="flex items-center justify-between border-b border-stone-100 pb-4">
-                  <div>
+              <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
+                  <div className="min-w-0">
                     <h4 className="text-lg font-serif font-bold text-stone-900">
                       {testResult.type === 'normality' && 'Jarque-Bera Normality Test Output'}
                       {testResult.type === 'stationarity' && 'Augmented Dickey-Fuller Test Output'}
@@ -445,7 +445,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
                     </h4>
                     <p className="text-xs text-stone-500 font-mono mt-1">Series: {testResult.variable} | N = {testResult.n}{testResult.engine === 'python' ? ' | Engine: Python (research-grade)' : ''}</p>
                   </div>
-                  <div className={`px-3 py-1 rounded-full text-[10px] font-bold font-mono uppercase tracking-wider ${
+                  <div className={`self-start sm:self-auto shrink-0 px-3 py-1 rounded-full text-[10px] font-bold font-mono uppercase tracking-wider ${
                     (testResult.reject !== undefined
                       ? !testResult.reject
                       : (testResult.pValue === null || testResult.pValue >= 0.05))
@@ -595,7 +595,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
                 )}
               </div>
             ) : (
-              <div className="bg-white border border-stone-200 rounded-2xl p-12 shadow-sm text-center space-y-4 flex flex-col items-center justify-center min-h-[350px]">
+              <div className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-12 shadow-sm text-center space-y-4 flex flex-col items-center justify-center min-h-[350px]">
                 <FlaskConical className="w-10 h-10 text-stone-300" />
                 <h4 className="text-base font-serif font-bold text-stone-700">Hypothesis Test Ready</h4>
                 <p className="text-xs text-stone-400 max-w-sm mx-auto">

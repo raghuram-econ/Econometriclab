@@ -646,7 +646,7 @@ Recommended Model Approach: ${decision.model}
                           href={link.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[11px] text-indigo-600 hover:text-indigo-800 font-serif inline-flex items-center gap-1"
+                          className="text-[11px] text-indigo-600 hover:text-indigo-800 font-serif inline-flex items-start gap-1 break-words min-w-0"
                         >
                           <ExternalLink className="w-3 h-3 shrink-0" />
                           {link.title}
@@ -763,7 +763,7 @@ Recommended Model Approach: ${decision.model}
               <span className="text-[10px] font-mono uppercase tracking-widest font-black text-amber-700 bg-amber-100/55 px-2 py-0.5 rounded-full">
                 Decision Recommendation
               </span>
-              <h3 className="font-serif text-lg font-bold text-slate-950 mt-1.5">
+              <h3 className="font-serif text-lg font-bold text-slate-950 mt-1.5 break-words">
                 Recommended Specification: <span className="text-amber-800 underline decoration-amber-400 decoration-2">{decision.model}</span>
               </h3>
             </div>
@@ -816,16 +816,16 @@ Recommended Model Approach: ${decision.model}
             </h2>
             <p className="text-xs text-slate-500 mt-1">Verify your empirical procedure against core scientific benchmarks to check your publication readiness score.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => handleSelectAllChecklist(true)}
-              className="px-2.5 py-1 text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded transition-colors"
+              className="px-3.5 py-2.5 min-h-[40px] text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded transition-colors"
             >
               Check All
             </button>
             <button
               onClick={() => handleSelectAllChecklist(false)}
-              className="px-2.5 py-1 text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded transition-colors"
+              className="px-3.5 py-2.5 min-h-[40px] text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded transition-colors"
             >
               Clear All
             </button>
@@ -982,7 +982,7 @@ Recommended Model Approach: ${decision.model}
 
           {/* Code display screen */}
           <div className="md:col-span-3 flex flex-col rounded-lg border border-slate-200 overflow-hidden">
-            <div className="bg-slate-900 px-4 py-2.5 flex items-center justify-between text-slate-400 font-mono text-[10px]">
+            <div className="bg-slate-900 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-slate-400 font-mono text-[10px]">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />

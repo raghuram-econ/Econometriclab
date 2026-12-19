@@ -465,23 +465,23 @@ export default function BatchProcessingLab() {
                     "card-premium border rounded-xl p-5 transition-all",
                     config.enabled ? "border-blue-200 bg-blue-50/10 shadow-sm" : "border-slate-100 bg-white"
                   )}>
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3">
+                    <div className="flex items-start justify-between gap-3 sm:gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
                         <input 
                           type="checkbox"
                           checked={config.enabled}
                           onChange={() => handleToggleDataset(ds.name)}
-                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
                         />
-                        <div>
-                          <h5 className="text-xs font-bold text-slate-900">{ds.name}</h5>
+                        <div className="min-w-0">
+                          <h5 className="text-xs font-bold text-slate-900 break-words">{ds.name}</h5>
                           <span className="text-[9px] font-mono text-slate-400 uppercase">
                             {ds.rowCount} obs • {ds.structure} Cohort
                           </span>
                         </div>
                       </div>
                       <span className={cn(
-                        "text-[8px] font-bold px-2 py-0.5 rounded uppercase tracking-wider font-mono",
+                        "text-[8px] font-bold px-2 py-0.5 rounded uppercase tracking-wider font-mono shrink-0",
                         config.enabled ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-400"
                       )}>
                         {config.enabled ? 'Staged' : 'Excluded'}
@@ -521,7 +521,7 @@ export default function BatchProcessingLab() {
                                 <label 
                                   key={v.name} 
                                   className={cn(
-                                    "flex items-center gap-1.5 px-2 py-1 rounded text-[10px] font-mono cursor-pointer transition-all border",
+                                    "flex items-center gap-1.5 px-2.5 py-2 sm:py-1 rounded text-[10px] font-mono cursor-pointer transition-all border",
                                     isY ? "opacity-30 pointer-events-none bg-slate-200" :
                                     isChecked ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
                                   )}
@@ -613,8 +613,8 @@ export default function BatchProcessingLab() {
 
         {/* Right Side: consolidated results preview */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="card-premium p-6 bg-white border-slate-200 shadow-sm flex flex-col h-full min-h-[500px]">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+          <div className="card-premium p-4 sm:p-6 bg-white border-slate-200 shadow-sm flex flex-col h-full lg:min-h-[500px]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-6">
               <div className="space-y-0.5">
                 <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">Consolidated Outputs</h4>
                 <p className="text-[10px] text-slate-400 italic">Publication-grade side-by-side comparative diagnostics.</p>
@@ -622,7 +622,7 @@ export default function BatchProcessingLab() {
               {batchResults && (
                 <button 
                   onClick={handleExportCSV}
-                  className="px-3 py-1.5 text-xs text-blue-600 hover:bg-blue-50 border border-blue-100 rounded-md flex items-center gap-1.5 transition-all font-semibold"
+                  className="px-3 py-2 sm:py-1.5 text-xs text-blue-600 hover:bg-blue-50 border border-blue-100 rounded-md flex items-center gap-1.5 transition-all font-semibold shrink-0"
                 >
                   <FileDown className="w-3.5 h-3.5" /> Export Table
                 </button>
@@ -796,7 +796,7 @@ export default function BatchProcessingLab() {
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-slate-100 rounded-2xl bg-slate-50/50">
+              <div className="flex-1 flex flex-col items-center justify-center text-center p-5 sm:p-8 border-2 border-dashed border-slate-100 rounded-2xl bg-slate-50/50">
                 <Database className="w-8 h-8 text-slate-300 mb-3" />
                 <h5 className="text-xs font-bold text-slate-700 uppercase">Awaiting Computation</h5>
                 <p className="text-[10px] text-slate-400 font-serif italic mt-1 max-w-xs">

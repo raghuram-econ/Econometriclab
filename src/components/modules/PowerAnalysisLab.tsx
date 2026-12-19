@@ -458,7 +458,7 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
   return (
     <div className="space-y-8">
       {/* Intro Header */}
-      <div className="card-premium p-8 bg-slate-900 border-none relative overflow-hidden group">
+      <div className="card-premium p-5 sm:p-8 bg-slate-900 border-none relative overflow-hidden group">
         <div className="absolute top-0 right-0 p-6 opacity-[0.05] group-hover:opacity-10 transition-opacity">
            <Compass className="w-48 h-48 text-white rotate-12" />
         </div>
@@ -477,10 +477,12 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
 
       {/* Recommended Design Advisor */}
       <div className="card-premium p-6 bg-white border-slate-100 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-          <Sparkles className="w-4 h-4 text-indigo-500" />
-          <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-900 font-mono">Recommended Design</h4>
-          <span className="text-[9px] text-slate-400 font-serif italic ml-auto">Optional -- describe your study and get an AI-assisted starting point</span>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 pb-2 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
+            <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-900 font-mono">Recommended Design</h4>
+          </div>
+          <span className="text-[9px] text-slate-400 font-serif italic sm:ml-auto">Optional -- describe your study and get an AI-assisted starting point</span>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <input
@@ -615,7 +617,7 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
         {/* Left Hand: Controls */}
         <div className="lg:col-span-5 space-y-6">
           <div className="card-premium p-6 bg-white border-slate-100 shadow-sm space-y-6">
-            <div className="flex justify-between items-center pb-4 border-b border-slate-100">
+            <div className="flex flex-wrap justify-between items-center gap-2 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Settings2 className="w-4 h-4 text-slate-400" />
                 <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-900 font-mono">Design Parameters</h4>
@@ -632,7 +634,7 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
             </div>
 
             {/* Global parameters: Alpha & Target Power */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 font-mono flex items-center gap-1">
                   Significance (α)
@@ -1042,9 +1044,9 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
 
           {/* Interactive Chart */}
           <div className="card-premium p-6 bg-white border-slate-100 shadow-sm space-y-4">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-50">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 pb-2 border-b border-slate-50">
               <div className="flex items-center gap-2">
-                <LineChartIcon className="w-4 h-4 text-slate-400" />
+                <LineChartIcon className="w-4 h-4 text-slate-400 shrink-0" />
                 <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-900 font-mono">Statistical Power Curves</h4>
               </div>
               <span className="text-[9px] text-slate-400 font-serif italic">Y-axis shows % power (target is {targetPower * 100}%)</span>
@@ -1054,7 +1056,7 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={chartData}
-                  margin={{ top: 10, right: 20, left: -20, bottom: 0 }}
+                  margin={{ top: 10, right: 20, left: -10, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis 
@@ -1131,9 +1133,9 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
                 <p>
                   Observational OLS regression estimates coefficients conditional on confounders. This simulation measures the statistical power for testing H₀: βⱼ = 0.
                 </p>
-                <div className="p-3 bg-white rounded border border-slate-200 font-mono text-[10px] text-slate-800 space-y-1">
+                <div className="p-3 bg-white rounded border border-slate-200 font-mono text-[10px] text-slate-800 space-y-1 overflow-x-auto">
                   <div className="font-bold text-center">Asymptotic SE of Regression Coefficient:</div>
-                  <div className="text-center">
+                  <div className="text-center break-words">
                     SE(β_j) = σ(u) / [ σ(X_j) * sqrt( N * (1 - R_x^2) ) ] = σ(u) * sqrt(VIF) / [ σ(X_j) * sqrt(N) ]
                   </div>
                 </div>
@@ -1169,12 +1171,12 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
 
       {mode === 'cluster_did' && (
         <div className="card-premium p-6 bg-white border-slate-100 shadow-sm space-y-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-purple-500" />
-              <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-900 font-mono">Research-Grade: Treatment &times; Moderator Interaction (Python simulation)</h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
+              <h4 className="text-[10px] font-bold uppercase tracking-widest text-slate-900 font-mono break-words">Research-Grade: Treatment &times; Moderator Interaction (Python simulation)</h4>
             </div>
-            <span className="text-[9px] font-mono font-bold uppercase text-indigo-600 bg-indigo-50 border border-indigo-100 rounded px-2 py-0.5">Monte-Carlo</span>
+            <span className="text-[9px] font-mono font-bold uppercase text-indigo-600 bg-indigo-50 border border-indigo-100 rounded px-2 py-0.5 shrink-0">Monte-Carlo</span>
           </div>
           <p className="text-[11px] text-slate-500 font-serif italic">
             Simulation-based power for the treatment &times; disadvantage interaction (the RQ3 estimand), using {numClusters} institutions &times; {clusterSize} students, ICC = {icc.toFixed(2)}. Matches/exceeds R's PowerUpR. Requires sign-in.
@@ -1197,7 +1199,7 @@ export default function PowerAnalysisLab({ dataset }: PowerAnalysisLabProps) {
           </button>
           {pyError && <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-3">{pyError}</p>}
           {pyResult && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl text-center">
                 <span className="text-[9px] font-mono uppercase text-slate-400 block">Power &mdash; Average effect (RQ2)</span>
                 <span className="text-2xl font-mono font-bold text-slate-900">{typeof pyResult.powerMain === 'number' ? Math.round(pyResult.powerMain * 100) : '—'}%</span>

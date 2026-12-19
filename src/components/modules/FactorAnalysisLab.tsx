@@ -312,7 +312,7 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
       />
 
       {!activeDataset ? (
-        <div className="p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
+        <div className="p-6 sm:p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
           <Layers className="w-12 h-12 text-indigo-500 mx-auto animate-pulse" />
           <h3 className="text-lg font-serif font-bold text-stone-900">Active Dataset Required</h3>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
@@ -337,7 +337,7 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-6 py-2.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all flex-1 sm:flex-initial whitespace-nowrap justify-center sm:justify-start ${
+                  className={`flex items-center gap-2 px-4 sm:px-6 py-2.5 text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all flex-1 sm:flex-initial whitespace-nowrap justify-center sm:justify-start ${
                     activeTab === tab.id ? "bg-white text-indigo-600 shadow-sm" : "text-stone-500 hover:text-stone-700"
                   }`}
                 >
@@ -360,14 +360,14 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
                     <p className="text-[10px] text-stone-400">PCA standardizes and aggregates these variables.</p>
                     <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border border-stone-100 p-3 rounded-xl bg-stone-50">
                       {numericVariables.map(v => (
-                        <label key={v} className="flex items-center gap-2 p-1.5 rounded hover:bg-stone-100 cursor-pointer text-xs text-stone-600 font-medium">
+                        <label key={v} className="flex items-center gap-2 p-2.5 sm:p-1.5 rounded hover:bg-stone-100 cursor-pointer text-xs text-stone-600 font-medium min-w-0">
                           <input
                             type="checkbox"
                             checked={selectedVars.includes(v)}
                             onChange={() => handleToggleVar(v)}
-                            className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                            className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 shrink-0"
                           />
-                          {v}
+                          <span className="truncate">{v}</span>
                         </label>
                       ))}
                     </div>
@@ -393,7 +393,7 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
 
               {/* Informative description */}
               <div className="lg:col-span-8 space-y-6">
-                <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+                <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
                   <h4 className="text-lg font-serif font-bold text-stone-900">Dimension Reduction & Principal Components</h4>
                   <p className="text-xs text-stone-600 leading-relaxed font-serif">
                     PCA performs a coordinate transform on the dataset's correlation structure. It calculates a set of new, orthogonal axes (Principal Components) where:
@@ -421,10 +421,10 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
           )}
 
           {activeTab === 'scree' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-8">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-8">
               <div className="border-b border-stone-100 pb-4">
                 <h4 className="text-lg font-serif font-bold text-stone-900">Scree Plot & Eigenvalues Screen</h4>
-                <p className="text-xs text-stone-500 font-mono mt-1">Variables analyzed: {results.variables.join(', ')}</p>
+                <p className="text-xs text-stone-500 font-mono mt-1 break-words">Variables analyzed: {results.variables.join(', ')}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -485,7 +485,7 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
           )}
 
           {activeTab === 'loadings' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <h4 className="text-lg font-serif font-bold text-stone-900">Component Loadings (Correlation Matrix)</h4>
               <p className="text-xs text-stone-600 font-serif leading-relaxed">
                 The loading matrix shows the correlation between the original variables and each principal component. Loadings range from -1 to 1. 

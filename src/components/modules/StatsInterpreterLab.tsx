@@ -1163,11 +1163,11 @@ function StatsInterpreterLabComponent() {
       </div>
 
       {/* MODE TABS */}
-      <div className="flex border-b border-slate-200">
+      <div className="flex overflow-x-auto border-b border-slate-200">
         <button
           onClick={() => setWorkbenchMode('paste')}
           className={cn(
-            "px-6 py-3 text-xs font-bold uppercase tracking-widest border-b-2 transition-all font-mono",
+            "px-3 sm:px-6 py-3 min-h-[44px] text-xs font-bold uppercase tracking-widest border-b-2 transition-all font-mono whitespace-nowrap shrink-0",
             workbenchMode === 'paste' 
               ? "border-blue-600 text-blue-600" 
               : "border-transparent text-slate-400 hover:text-slate-600"
@@ -1178,7 +1178,7 @@ function StatsInterpreterLabComponent() {
         <button
           onClick={() => setWorkbenchMode('live')}
           className={cn(
-            "px-6 py-3 text-xs font-bold uppercase tracking-widest border-b-2 transition-all font-mono flex items-center gap-2",
+            "px-3 sm:px-6 py-3 min-h-[44px] text-xs font-bold uppercase tracking-widest border-b-2 transition-all font-mono flex items-center gap-2 whitespace-nowrap shrink-0",
             workbenchMode === 'live' 
               ? "border-blue-600 text-blue-600" 
               : "border-transparent text-slate-400 hover:text-slate-600"
@@ -1209,7 +1209,7 @@ function StatsInterpreterLabComponent() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono block">
                   Select Textbook Benchmark:
                 </span>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {STATS_TEMPLATES.map((tpl) => (
                     <button
                       key={tpl.id}
@@ -1224,7 +1224,7 @@ function StatsInterpreterLabComponent() {
               </div>
 
               <form onSubmit={handleInterpret} className="space-y-4 pt-2">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
                       Origin Program
@@ -1464,7 +1464,7 @@ function StatsInterpreterLabComponent() {
                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono block">
                       Independent Regressors (X):
                     </label>
-                    <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto border border-slate-200 p-3 rounded-lg bg-slate-50/50">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto border border-slate-200 p-3 rounded-lg bg-slate-50/50">
                       {(currentDataset?.variables ?? []).map(v => (
                         <label key={v.name} className="flex items-center gap-2 cursor-pointer py-1">
                           <input
@@ -1488,7 +1488,7 @@ function StatsInterpreterLabComponent() {
 
                   {/* Estimator-specific panel helpers */}
                   {(analysisType === 'Panel FE' || analysisType === 'Panel RE') && (
-                    <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg animate-in slide-in-from-top-2 duration-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg animate-in slide-in-from-top-2 duration-300">
                       <div className="space-y-1">
                         <label className="text-[9px] font-black uppercase text-slate-500 font-mono">Entity Identifier (i)</label>
                         <select 
@@ -1535,7 +1535,7 @@ function StatsInterpreterLabComponent() {
                       </div>
                       <div className="space-y-1">
                         <label className="text-[9px] font-black uppercase text-slate-500 font-mono block">Instruments (Z)</label>
-                        <div className="grid grid-cols-2 gap-1.5 max-h-24 overflow-y-auto border border-slate-200 p-2 rounded bg-white">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-24 overflow-y-auto border border-slate-200 p-2 rounded bg-white">
                           {(currentDataset?.variables ?? []).map(v => (
                             <label key={v.name} className="flex items-center gap-1.5 cursor-pointer">
                               <input
@@ -1545,9 +1545,9 @@ function StatsInterpreterLabComponent() {
                                   if (e.target.checked) setInstruments([...instruments, v.name]);
                                   else setInstruments(instruments.filter(item => item !== v.name));
                                 }}
-                                className="rounded text-blue-600 w-3 h-3"
+                                className="rounded text-blue-600 w-3 h-3 shrink-0"
                               />
-                              <span className="text-[10px] font-mono">{v.name}</span>
+                              <span className="text-[10px] font-mono truncate">{v.name}</span>
                             </label>
                           ))}
                         </div>
@@ -1556,7 +1556,7 @@ function StatsInterpreterLabComponent() {
                   )}
 
                   {analysisType === 'DiD' && (
-                    <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg animate-in slide-in-from-top-2 duration-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg animate-in slide-in-from-top-2 duration-300">
                       <div className="space-y-1">
                         <label className="text-[9px] font-black uppercase text-slate-500 font-mono">Treated Group (0/1)</label>
                         <select 
@@ -1608,23 +1608,23 @@ function StatsInterpreterLabComponent() {
                   )}
 
                   {analysisType === 'Tobit' && (
-                    <label className="flex items-center gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
+                    <label className="flex flex-wrap items-center justify-between gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
                       Left-censoring point
-                      <input type="number" value={leftCensorPoint} onChange={e => setLeftCensorPoint(Number(e.target.value))} className="ml-auto w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
+                      <input type="number" value={leftCensorPoint} onChange={e => setLeftCensorPoint(Number(e.target.value))} className="w-full sm:w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
                     </label>
                   )}
 
                   {analysisType === 'Quantile' && (
-                    <label className="flex items-center gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
+                    <label className="flex flex-wrap items-center justify-between gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
                       Quantile (τ)
-                      <input type="number" min="0.01" max="0.99" step="0.05" value={quantileTau} onChange={e => setQuantileTau(Math.min(0.99, Math.max(0.01, Number(e.target.value))))} className="ml-auto w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
+                      <input type="number" min="0.01" max="0.99" step="0.05" value={quantileTau} onChange={e => setQuantileTau(Math.min(0.99, Math.max(0.01, Number(e.target.value))))} className="w-full sm:w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
                     </label>
                   )}
 
                   {analysisType === 'Factor Analysis' && (
-                    <label className="flex items-center gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
+                    <label className="flex flex-wrap items-center justify-between gap-2 p-3 bg-violet-50 border border-violet-100 rounded-lg text-[10px] font-bold uppercase text-violet-700 font-mono">
                       Number of factors
-                      <input type="number" min="1" max={Math.max(1, indepVars.length)} step="1" value={factorCount} onChange={e => setFactorCount(Math.max(1, Number(e.target.value)))} className="ml-auto w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
+                      <input type="number" min="1" max={Math.max(1, indepVars.length)} step="1" value={factorCount} onChange={e => setFactorCount(Math.max(1, Number(e.target.value)))} className="w-full sm:w-28 text-xs border border-violet-200 rounded p-2 bg-white" />
                     </label>
                   )}
 
@@ -1675,12 +1675,12 @@ function StatsInterpreterLabComponent() {
         </div>
 
         {/* RIGHT COLUMN: HIGH-POLISHED REPORT OUTPUT */}
-        <div className="lg:col-span-7 bg-[#f8f9fa] border border-slate-200 rounded-xl p-8 space-y-8 shadow-inner min-h-[600px] relative overflow-hidden">
+        <div className="lg:col-span-7 bg-[#f8f9fa] border border-slate-200 rounded-xl p-4 sm:p-8 space-y-8 shadow-inner min-h-[600px] relative overflow-hidden">
           
           {/* SIMULATION WATERMARK */}
           {isSimulated && !loading && (
             <div className="absolute inset-0 pointer-events-none z-50 flex items-center justify-center opacity-[0.03] rotate-[-25deg] select-none">
-              <span className="text-8xl font-black uppercase tracking-tighter text-slate-900 border-8 border-slate-900 p-8">
+              <span className="text-4xl sm:text-8xl font-black uppercase tracking-tighter text-slate-900 border-4 sm:border-8 border-slate-900 p-4 sm:p-8">
                 Illustrative Template
               </span>
             </div>
@@ -1701,7 +1701,7 @@ function StatsInterpreterLabComponent() {
                   <div className="h-40 w-full bg-slate-100/50 rounded animate-pulse" />
                 </div>
                 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="h-24 bg-slate-100/50 rounded animate-pulse" />
                   <div className="h-24 bg-slate-100/50 rounded animate-pulse" />
                 </div>
@@ -1732,7 +1732,7 @@ function StatsInterpreterLabComponent() {
               )}
 
               {/* REPORT TITLE BAR */}
-              <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-slate-900 pb-3">
                 <div className="space-y-0.5">
                   <h2 className="text-[10px] font-bold text-slate-400 font-mono uppercase tracking-widest">Statistical Software Printout</h2>
                   <h3 className="text-sm font-black text-[#1a2744] uppercase tracking-wider">{analysisType} ESTIMATION MATRIX</h3>
@@ -1849,7 +1849,7 @@ function StatsInterpreterLabComponent() {
                   ) : analysisType === 't-test' ? (
                     <div className="bg-[#f2f4f8] border border-slate-200 rounded p-4 font-mono text-[11px] space-y-2">
                       <div className="font-bold text-[#1a2744] uppercase tracking-wider text-[10px] mb-1">t-Test Statistical Summary</div>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <span className="text-slate-500 block">Mean of Group X:</span>
                           <span className="font-bold text-slate-900 text-xs">{renderStatValue(result?.ttestResults?.mean_x)}</span>
@@ -2177,7 +2177,7 @@ function StatsInterpreterLabComponent() {
 
               {/* NEW SECTION V: PUBLICATION-READY OUTPUT TABLE (AER/AEJ STYLE) */}
               {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-3 pt-6 border-t border-slate-300">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">V. PUBLICATION TABLE (AER/AEJ STYLE)</h4>
                     <p className="text-[10px] text-slate-400">Perfect American Economic Review style representation. No vertical grids.</p>
@@ -2255,7 +2255,7 @@ function StatsInterpreterLabComponent() {
               {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-3 pt-6 border-t border-slate-300">
                 <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">VI. EXPORT CENTER (CODE REPLICATION)</h4>
                 <p className="text-[10px] text-slate-400">Generate fully reproducible, authentic scripts to recreate this analysis in external environments:</p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {(['R', 'Stata', 'Python'] as const).map(lang => (
                     <button
                       key={lang}
@@ -2377,7 +2377,7 @@ function StatsInterpreterLabComponent() {
 
               {/* NEW SECTION VIII: SIDE-BY-SIDE HISTORICAL RUNS COMPARISON */}
               {analysisType !== 'ANOVA' && analysisType !== 'Two-way ANOVA' && analysisType !== 'Chi-square' && <div className="space-y-4 pt-6 border-t border-slate-300">
-                <div className="flex items-center gap-2 justify-between">
+                <div className="flex flex-wrap items-center gap-2 justify-between">
                   <div className="flex items-center gap-2">
                     <Table className="w-4 h-4 text-[#1a2744]" />
                     <h4 className="text-xs font-bold text-[#1a2744] uppercase tracking-wider font-mono">VIII. SIDE-BY-SIDE MODEL COMPARISON</h4>
@@ -2388,13 +2388,13 @@ function StatsInterpreterLabComponent() {
                 
                 {history.length > 0 ? (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-2 flex-1">
-                        <span className="text-[10px] font-bold text-slate-500 font-mono uppercase">Select Model to Compare:</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
+                        <span className="text-[10px] font-bold text-slate-500 font-mono uppercase shrink-0">Select Model to Compare:</span>
                         <select
                           value={compareModelId}
                           onChange={(e) => setCompareModelId(e.target.value)}
-                          className="text-xs border border-slate-200 rounded p-1.5 bg-white font-mono flex-1 text-slate-800"
+                          className="w-full sm:w-auto text-xs border border-slate-200 rounded p-2 bg-white font-mono flex-1 text-slate-800 min-w-0"
                         >
                           <option value="">-- Choose prior run --</option>
                           {history.map(h => (
@@ -2424,11 +2424,11 @@ function StatsInterpreterLabComponent() {
                             animate={{ height: "auto", opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
                             transition={{ duration: 0.3, ease: "easeInOut" }}
-                            className="overflow-hidden"
+                            className="overflow-x-auto"
                           >
                             <div className={cn(
-                              "bg-white border border-slate-200 rounded-lg font-mono shadow-sm text-slate-800",
-                              uiDensity === 'dense' ? "p-3 text-[10px] space-y-3" : "p-5 text-[12px] space-y-6"
+                              "bg-white border border-slate-200 rounded-lg font-mono shadow-sm text-slate-800 min-w-[360px]",
+                              uiDensity === 'dense' ? "p-3 text-[10px] space-y-3" : "p-4 sm:p-5 text-[12px] space-y-6"
                             )}>
                               <div className={cn(
                                 "grid grid-cols-3 font-bold border-b border-slate-300 text-[#1a2744]",

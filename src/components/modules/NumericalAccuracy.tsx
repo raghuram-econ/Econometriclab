@@ -142,7 +142,7 @@ export function NumericalAccuracy() {
         <div className="md:col-span-2 space-y-6">
           {/* NIST Certification Card */}
           <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-blue-600" />
                 <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">NIST StRD Benchmarks</h3>
@@ -208,7 +208,7 @@ export function NumericalAccuracy() {
             </div>
             
             <div className="p-6 space-y-4">
-              <div className="bg-slate-900 rounded-lg p-4 font-mono text-[11px] text-slate-300 space-y-1">
+              <div className="bg-slate-900 rounded-lg p-4 font-mono text-[11px] text-slate-300 space-y-1 overflow-x-auto">
                 <p className="text-slate-500"># Mroz (1987) Labor Supply - Ordinary Least Squares</p>
                 <p className="text-emerald-400">. reg hoursw income educw experience</p>
                 <p className="text-slate-500"># Cross-checking ELL matrix engine vs Stata 18 reference...</p>

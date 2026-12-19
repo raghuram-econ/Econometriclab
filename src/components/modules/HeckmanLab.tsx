@@ -244,23 +244,23 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
       />
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200">
+      <div className="flex border-b border-slate-200 overflow-x-auto">
         <button
           onClick={() => setActiveTab('estimation')}
-          className={`px-5 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${activeTab === 'estimation' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-indigo-600'}`}
+          className={`px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap shrink-0 ${activeTab === 'estimation' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-indigo-600'}`}
         >
           1. Model Specification
         </button>
         <button
           onClick={() => setActiveTab('results')}
           disabled={!results}
-          className={`px-5 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${activeTab === 'results' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-indigo-600'} disabled:opacity-40 disabled:cursor-not-allowed`}
+          className={`px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap shrink-0 ${activeTab === 'results' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-indigo-600'} disabled:opacity-40 disabled:cursor-not-allowed`}
         >
           2. Estimation Results
         </button>
         <button
           onClick={() => setActiveTab('interpretation')}
-          className={`px-5 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all ${activeTab === 'interpretation' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-indigo-600'}`}
+          className={`px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap shrink-0 ${activeTab === 'interpretation' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-indigo-600'}`}
         >
           3. Applied Economics Guide
         </button>
@@ -272,7 +272,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
           {/* Specification Panel */}
           <div className="md:col-span-2 space-y-6">
             {!activeDataset ? (
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-8 text-center space-y-4">
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 sm:p-8 text-center space-y-4">
                 <Info className="w-8 h-8 text-slate-400 mx-auto" />
                 <p className="text-sm font-semibold text-slate-600">No active dataset detected in workspace.</p>
                 <p className="text-xs text-slate-500">Load a sample micro-dataset to explore selection correction.</p>
@@ -285,14 +285,14 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
               </div>
             ) : (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                   <h3 className="font-bold text-slate-950 flex items-center gap-2 text-sm uppercase tracking-wide">
                     <Sliders className="w-4 h-4 text-indigo-600" /> Model Configuration
                   </h3>
-                  <div className="flex items-center gap-2 text-xs font-mono text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded">
-                    <span>Dataset: {activeDataset.name}</span>
-                    <span className="opacity-40">|</span>
-                    <span>N = {activeDataset.rowCount}</span>
+                  <div className="flex items-center gap-2 text-xs font-mono text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded max-w-full min-w-0">
+                    <span className="truncate">Dataset: {activeDataset.name}</span>
+                    <span className="opacity-40 shrink-0">|</span>
+                    <span className="shrink-0">N = {activeDataset.rowCount}</span>
                   </div>
                 </div>
 
@@ -316,7 +316,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
                         setOutcomeX(prev => prev.filter(v => v !== newY));
                         setExclusionZ(prev => prev.filter(v => v !== newY));
                       }}
-                      className="w-full text-xs font-semibold px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      className="w-full text-xs font-semibold px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                     >
                       <option value="">-- Choose Y --</option>
                       {numericVariables.map(v => (
@@ -341,7 +341,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
                         setOutcomeX(prev => prev.filter(v => v !== newS));
                         setExclusionZ(prev => prev.filter(v => v !== newS));
                       }}
-                      className="w-full text-xs font-semibold px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      className="w-full text-xs font-semibold px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                     >
                       <option value="">-- Choose S --</option>
                       {numericVariables.map(v => (
@@ -367,7 +367,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
                   <button
                     onClick={handleInduceSelectionBias}
                     disabled={!outcomeY || !selectionS}
-                    className="px-3.5 py-1.5 text-[10px] font-bold text-white bg-indigo-600 rounded hover:bg-indigo-700 uppercase tracking-widest transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    className="px-3.5 py-2.5 sm:py-2 text-[10px] font-bold text-white bg-indigo-600 rounded hover:bg-indigo-700 uppercase tracking-widest transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                   >
                     Set Y = NaN where S = 0
                   </button>
@@ -402,11 +402,11 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
 
                 {/* Selection 4: Exclusion Restriction (Z) */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
                       Exclusion Restriction Variable(s) (Z)
                     </label>
-                    <span className="text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded">
+                    <span className="text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded shrink-0">
                       Highly Recommended
                     </span>
                   </div>
@@ -550,7 +550,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
           <div className="space-y-6">
             {/* Step 1 Table */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="bg-slate-50 px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="bg-slate-50 px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
                   <Binary className="w-4 h-4 text-indigo-600" /> Step 1: Selection Equation (Probit on S)
                 </h3>
@@ -588,7 +588,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
 
             {/* Step 2 Table */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="bg-slate-50 px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="bg-slate-50 px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-emerald-600" /> Step 2: Outcome Equation (OLS with IMR)
                 </h3>
@@ -646,7 +646,7 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
       )}
 
       {activeTab === 'interpretation' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-8 animate-in fade-in duration-500 text-slate-700 leading-relaxed text-sm">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-8 space-y-8 animate-in fade-in duration-500 text-slate-700 leading-relaxed text-sm">
           <div className="space-y-4">
             <h3 className="font-extrabold text-slate-950 uppercase tracking-wider flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-indigo-600" /> Applied Economics Interpretation Manual

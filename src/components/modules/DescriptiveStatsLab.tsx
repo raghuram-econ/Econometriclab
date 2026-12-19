@@ -537,7 +537,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
   if (headers.length === 0) {
     return (
       <div className="max-w-4xl mx-auto py-12 px-4 text-center">
-        <div className="card-premium p-10 bg-white border border-stone-200 rounded-3xl shadow-sm space-y-6">
+        <div className="card-premium p-6 sm:p-10 bg-white border border-stone-200 rounded-3xl shadow-sm space-y-6">
           <div className="inline-flex p-4 rounded-full bg-amber-50 border border-amber-200 text-amber-600">
             <AlertCircle className="w-10 h-10" />
           </div>
@@ -594,7 +594,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
               <button
                 key={name}
                 onClick={() => toggleVariableSelection(name)}
-                className={`px-3 py-1.5 text-xs font-mono rounded-xl border transition-all duration-200 cursor-pointer ${
+                className={`px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl border transition-all duration-200 cursor-pointer ${
                   isSelected 
                     ? 'bg-stone-900 text-white border-stone-900 shadow-sm' 
                     : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
@@ -623,17 +623,17 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                 AER-style central tendency and sample moment diagnostic parameters.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleCopyLaTeX}
-                className="px-3 py-1.5 text-xs font-mono border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-xl transition-all duration-200 flex items-center gap-1.5"
+                className="px-3 py-2 min-h-[40px] text-xs font-mono border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-xl transition-all duration-200 flex items-center gap-1.5"
               >
                 {copiedLatex ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
                 Copy LaTeX Table
               </button>
               <button
                 onClick={handleCopyCSV}
-                className="px-3 py-1.5 text-xs font-mono border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-xl transition-all duration-200 flex items-center gap-1.5"
+                className="px-3 py-2 min-h-[40px] text-xs font-mono border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-xl transition-all duration-200 flex items-center gap-1.5"
               >
                 {copiedCSV ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Download className="w-3.5 h-3.5" />}
                 Copy CSV
@@ -720,7 +720,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
         {/* SECTION 2: Frequency Table */}
         <div className="bg-white border border-stone-200 rounded-3xl shadow-sm overflow-hidden flex flex-col justify-between">
           <div>
-            <div className="p-5 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
+            <div className="p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-50/50">
               <div className="space-y-0.5">
                 <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2 font-mono uppercase tracking-wider">
                   <Binary className="w-4 h-4 text-stone-600" /> Frequency Breakdown
@@ -732,7 +732,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
               <select
                 value={freqVar}
                 onChange={(e) => setFreqVar(e.target.value)}
-                className="px-2 py-1.5 text-xs font-mono rounded-lg border border-stone-200 focus:outline-none focus:border-stone-400 bg-white"
+                className="w-full sm:w-auto max-w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-lg border border-stone-200 focus:outline-none focus:border-stone-400 bg-white"
               >
                 {headers.map(h => (
                   <option key={h} value={h}>{getLabel(h)}</option>
@@ -769,7 +769,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                     <TrendingUp className="w-4 h-4 text-stone-700" />
                     <span className="text-xs font-bold text-stone-900 font-mono uppercase tracking-wider">Chi-Square Uniformity Test</span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
                     <div className="p-2.5 bg-white border border-stone-100 rounded-xl">
                       <div className="text-[10px] text-stone-400 font-mono uppercase tracking-wider">Chi-Square (χ²)</div>
                       <div className="text-sm font-semibold font-mono text-stone-800">{frequencyStats.chiSquare.toFixed(4)}</div>
@@ -791,7 +791,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                 </div>
               </div>
             ) : (
-              <div className="p-10 text-center text-stone-400 text-xs italic font-serif">
+              <div className="p-6 sm:p-10 text-center text-stone-400 text-xs italic font-serif">
                 Select a valid categorical variable to compute frequencies.
               </div>
             )}
@@ -882,7 +882,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                 </div>
               </div>
             ) : (
-              <div className="p-10 text-center text-stone-400 text-xs italic font-serif">
+              <div className="p-6 sm:p-10 text-center text-stone-400 text-xs italic font-serif">
                 Select 2 or more variables from the selector matrix above to generate pairwise correlation coefficients.
               </div>
             )}
@@ -904,11 +904,11 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
               </p>
             </div>
             
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
               <div className="flex items-center gap-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200">
                 <button
                   onClick={() => setChartType('histogram')}
-                  className={`px-3 py-1 text-xs font-mono rounded-lg transition-all ${
+                  className={`px-3 py-2 min-h-[38px] text-xs font-mono rounded-lg transition-all ${
                     chartType === 'histogram' 
                       ? 'bg-white text-stone-900 shadow-sm font-semibold' 
                       : 'text-stone-500 hover:text-stone-800'
@@ -918,7 +918,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                 </button>
                 <button
                   onClick={() => setChartType('boxplot')}
-                  className={`px-3 py-1 text-xs font-mono rounded-lg transition-all ${
+                  className={`px-3 py-2 min-h-[38px] text-xs font-mono rounded-lg transition-all ${
                     chartType === 'boxplot' 
                       ? 'bg-white text-stone-900 shadow-sm font-semibold' 
                       : 'text-stone-500 hover:text-stone-800'
@@ -931,7 +931,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
               <select
                 value={chartVar}
                 onChange={(e) => setChartVar(e.target.value)}
-                className="px-2 py-1.5 text-xs font-mono rounded-lg border border-stone-200 focus:outline-none focus:border-stone-400 bg-white"
+                className="w-full sm:w-auto max-w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-lg border border-stone-200 focus:outline-none focus:border-stone-400 bg-white"
               >
                 {headers.map(h => (
                   <option key={h} value={h}>{getLabel(h)}</option>
@@ -955,7 +955,8 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                 <div className="space-y-6">
                   {/* Custom SVG Box Plot */}
                   <div className="p-4 bg-stone-50 border border-stone-200/40 rounded-2xl flex flex-col items-center">
-                    <div className="w-full max-w-4xl h-56 relative flex items-center justify-center">
+                    <div className="w-full overflow-x-auto pb-2">
+                    <div className="w-full min-w-[540px] max-w-4xl mx-auto h-56 relative flex items-center justify-center">
                       <svg viewBox="0 0 800 200" className="w-full h-full select-none overflow-visible">
                         {/* Define scales: map our range to svg coordinates 50 to 750 */}
                         {(() => {
@@ -1041,6 +1042,7 @@ export default function DescriptiveStatsLab({ dataset, uploadedData, variableMet
                           );
                         })()}
                       </svg>
+                    </div>
                     </div>
 
                     <div className="text-[11px] font-serif text-stone-500 leading-relaxed bg-white p-3.5 rounded-xl border border-stone-100">

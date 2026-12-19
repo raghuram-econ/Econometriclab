@@ -267,7 +267,7 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
       />
 
       {!activeDataset ? (
-        <div className="p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
+        <div className="p-6 sm:p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
           <BarChart3 className="w-12 h-12 text-indigo-500 mx-auto animate-pulse" />
           <h3 className="text-lg font-serif font-bold text-stone-900">Active Dataset Required</h3>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
@@ -376,17 +376,17 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-stone-700">3. Independent Variables (X)</label>
-                    <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto border border-stone-100 p-3 rounded-xl bg-stone-50">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto border border-stone-100 p-3 rounded-xl bg-stone-50">
                       {/* CRASH GUARD ADDED */}
                       {((numericVariables || []).filter(v => v !== yVar) || []).map(v => (
-                        <label key={v} className="flex items-center gap-2 p-1.5 rounded hover:bg-stone-100 cursor-pointer text-xs text-stone-600 font-medium">
+                        <label key={v} className="flex items-center gap-2 p-1.5 rounded hover:bg-stone-100 cursor-pointer text-xs text-stone-600 font-medium min-w-0">
                           <input
                             type="checkbox"
                             checked={xVars.includes(v)}
                             onChange={() => handleToggleX(v)}
-                            className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                            className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 shrink-0"
                           />
-                          {v}
+                          <span className="truncate">{v}</span>
                         </label>
                       ))}
                     </div>
@@ -413,7 +413,7 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
 
               {/* Guide / Description panel */}
               <div className="lg:col-span-8 space-y-6">
-                <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+                <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
                   <h4 className="text-lg font-serif font-bold text-stone-900">Understanding GLM Count Specifications</h4>
                   <p className="text-xs text-stone-600 leading-relaxed font-serif">
                     Poisson regressions are popular for count processes where the outcome is integers 0, 1, 2, ... However, the standard Poisson distribution forces the mean to equal the variance: E[Y] = Var(Y). 
@@ -441,11 +441,11 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
           )}
 
           {activeTab === 'results' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <div className="flex items-center justify-between border-b border-stone-100 pb-4">
-                <div>
+                <div className="min-w-0">
                   <h4 className="text-lg font-serif font-bold text-stone-900">{results.family} MLE Estimations</h4>
-                  <p className="text-xs text-stone-500 font-mono mt-1">Model Spec: {results.specification}</p>
+                  <p className="text-xs text-stone-500 font-mono mt-1 break-words">Model Spec: {results.specification}</p>
                 </div>
               </div>
 
@@ -481,7 +481,7 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
               </div>
 
               {/* Fit Statistics */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 <div className="bg-stone-50 border border-stone-100 p-4 rounded-xl text-center">
                   <span className="text-[10px] font-mono font-bold uppercase text-stone-400 block">Observations</span>
                   <span className="text-lg font-mono font-bold text-stone-800">{results?.stats?.obs}</span>
@@ -519,7 +519,7 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
           )}
 
           {activeTab === 'interpretation' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <h4 className="text-lg font-serif font-bold text-stone-900">Incidence Rate Ratios (IRR) Translation</h4>
               <p className="text-xs text-stone-600 leading-relaxed font-serif">
                 In exponential link models, standard coefficients are additive in logs. To interpret their physical impact on counts, we exponentiate them: IRR = exp(beta). 
@@ -571,11 +571,11 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
           )}
 
           {activeTab === 'ame' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <div className="flex items-center justify-between border-b border-stone-100 pb-4">
-                <div>
+                <div className="min-w-0">
                   <h4 className="text-lg font-serif font-bold text-stone-900">Average Marginal Effects (AME)</h4>
-                  <p className="text-xs text-stone-500 font-mono mt-1">Model Spec: {results.specification}</p>
+                  <p className="text-xs text-stone-500 font-mono mt-1 break-words">Model Spec: {results.specification}</p>
                 </div>
               </div>
 

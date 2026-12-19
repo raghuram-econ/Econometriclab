@@ -195,7 +195,7 @@ export default function AcademicLab({ initialQuestion, onClearInitialQuestion }:
         {/* Output Column */}
         <div className="lg:col-span-8">
           <div className="bg-white border border-stone-200 rounded-2xl shadow-sm min-h-[500px] flex flex-col overflow-hidden">
-            <div className="p-8 overflow-y-auto space-y-6 flex-1 bg-stone-50/10">
+            <div className="p-5 sm:p-8 overflow-y-auto space-y-6 flex-1 bg-stone-50/10">
               
               {!output && !loading && !error && (
                 <div className="text-center py-24 max-w-sm mx-auto space-y-4">
@@ -233,7 +233,7 @@ export default function AcademicLab({ initialQuestion, onClearInitialQuestion }:
 
               {output && !loading && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                  <div className="flex justify-between items-center border-b border-stone-100 pb-4">
+                  <div className="flex flex-wrap justify-between items-center gap-2 border-b border-stone-100 pb-4">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400 bg-stone-100 px-2.5 py-1 rounded">
                       {mode} Result
                     </span>
@@ -245,7 +245,7 @@ export default function AcademicLab({ initialQuestion, onClearInitialQuestion }:
                       {copied ? 'Copied' : 'Copy'}
                     </button>
                   </div>
-                  <div className="markdown-body font-serif text-sm text-stone-800 leading-relaxed text-justify">
+                  <div className="markdown-body font-serif text-sm text-stone-800 leading-relaxed text-justify overflow-x-auto">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{sanitizeMath(output)}</ReactMarkdown>
                   </div>
                 </div>

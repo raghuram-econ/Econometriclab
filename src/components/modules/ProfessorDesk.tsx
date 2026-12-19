@@ -117,14 +117,14 @@ export default function ProfessorDesk({ initialQuestion, onClearInitialQuestion 
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <div className="lg:col-span-3 card-premium bg-white p-6 h-[600px] flex flex-col justify-between shadow-sm border border-stone-200">
+        <div className="lg:col-span-3 card-premium bg-white p-4 sm:p-6 h-[70vh] min-h-[420px] max-h-[600px] lg:h-[600px] flex flex-col justify-between shadow-sm border border-stone-200">
           {/* Messages Canvas */}
           <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin">
             {messages.map((m, idx) => (
               <div 
                 key={idx} 
                 className={cn(
-                  "p-4 rounded-2xl max-w-2xl font-serif text-sm leading-relaxed",
+                  "p-4 rounded-2xl max-w-2xl font-serif text-sm leading-relaxed min-w-0 break-words overflow-x-auto",
                   m.role === 'user' 
                     ? "bg-stone-100 text-stone-800 ml-auto rounded-tr-none text-right" 
                     : "bg-emerald-50/30 text-stone-900 border border-emerald-100/50 rounded-tl-none"

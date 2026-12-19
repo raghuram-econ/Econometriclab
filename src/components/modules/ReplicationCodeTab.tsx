@@ -22,7 +22,7 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
 
   if (!activeRun) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl space-y-3">
+      <div className="flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl space-y-3">
         <Terminal className="w-8 h-8 text-slate-300" />
         <p className="text-xs font-serif italic text-slate-500">
           No model execution found in history to extract replication files.
@@ -1273,50 +1273,50 @@ summary(ol_model)
       </div>
 
       {/* Language Toggle */}
-      <div className="flex bg-slate-100 p-1 rounded-lg">
+      <div className="flex bg-slate-100 p-1 rounded-lg gap-1">
         <button
           onClick={() => setLang('stata')}
-          className={`flex-1 py-1 text-[9px] font-black uppercase tracking-wider rounded-md transition-all ${
+          className={`flex-1 py-2.5 sm:py-1.5 px-2 text-[10px] font-black uppercase tracking-wider rounded-md transition-all whitespace-nowrap ${
             lang === 'stata' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'
           }`}
         >
-          Stata (.do File)
+          Stata (.do)
         </button>
         <button
           onClick={() => setLang('r')}
-          className={`flex-1 py-1 text-[9px] font-black uppercase tracking-wider rounded-md transition-all ${
+          className={`flex-1 py-2.5 sm:py-1.5 px-2 text-[10px] font-black uppercase tracking-wider rounded-md transition-all whitespace-nowrap ${
             lang === 'r' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'
           }`}
         >
-          R Script (.R File)
+          R (.R)
         </button>
         <button
           onClick={() => setLang('python')}
-          className={`flex-1 py-1 text-[9px] font-black uppercase tracking-wider rounded-md transition-all ${
+          className={`flex-1 py-2.5 sm:py-1.5 px-2 text-[10px] font-black uppercase tracking-wider rounded-md transition-all whitespace-nowrap ${
             lang === 'python' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'
           }`}
         >
-          Python (.py File)
+          Python (.py)
         </button>
       </div>
 
       {/* Script block */}
       <div className="relative border border-slate-800 bg-slate-950 rounded-xl overflow-hidden shadow-md flex flex-col">
         {/* Terminal Header */}
-        <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
-            <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/80" />
-            <span className="w-2.5 h-2.5 rounded-full bg-green-500/80" />
-            <span className="text-[9px] font-mono text-slate-400 ml-2 uppercase tracking-widest">
+        <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500/80 shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/80 shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-full bg-green-500/80 shrink-0" />
+            <span className="text-[9px] font-mono text-slate-400 ml-2 uppercase tracking-widest truncate">
               {filename}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               onClick={handleCopy}
               disabled={!isExportSupported}
-              className="p-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-all"
+              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-all"
               title={isExportSupported ? 'Copy code' : 'Export unavailable for this estimator'}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1324,7 +1324,7 @@ summary(ol_model)
             <button
               onClick={handleDownload}
               disabled={!isExportSupported}
-              className="p-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-all"
+              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-all"
               title={isExportSupported ? 'Download script' : 'Export unavailable for this estimator'}
             >
               <FileDown className="w-3.5 h-3.5" />

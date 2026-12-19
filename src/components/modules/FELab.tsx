@@ -453,7 +453,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
                      <button
                        type="button"
                        onClick={() => setActiveHelp("entity")}
-                       className="p-0.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
+                       className="p-2 -m-1.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
                        title="Toggle Academic Explanation"
                      >
                        <Info className="w-3 h-3" />
@@ -476,7 +476,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
                      <button
                        type="button"
                        onClick={() => setActiveHelp("time")}
-                       className="p-0.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
+                       className="p-2 -m-1.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
                        title="Toggle Academic Explanation"
                      >
                        <Info className="w-3 h-3" />
@@ -502,7 +502,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
                  <button
                    type="button"
                    onClick={() => setActiveHelp("transformation")}
-                   className="p-0.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
+                   className="p-2 -m-1.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
                    title="Toggle Academic Explanation"
                  >
                    <Info className="w-3 h-3" />
@@ -543,7 +543,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
                  <button
                    type="button"
                    onClick={() => setActiveHelp("dependent")}
-                   className="p-0.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
+                   className="p-2 -m-1.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
                    title="Toggle Academic Explanation"
                  >
                    <Info className="w-3 h-3" />
@@ -571,7 +571,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
                  <button
                    type="button"
                    onClick={() => setActiveHelp("regressors")}
-                   className="p-0.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
+                   className="p-2 -m-1.5 rounded-full text-stone-400 hover:text-indigo-600 hover:bg-stone-100 transition-all cursor-pointer"
                    title="Toggle Academic Explanation"
                  >
                    <Info className="w-3 h-3" />
@@ -617,7 +617,7 @@ export default function FELab({ dataset, onRunComplete, isLoading }: FELabProps)
           {!results ? (
             <div className="space-y-6">
               <ModelAssistant dataset={dataset} activeModule="FE" />
-              <div id="fe-awaiting-card" className="card-premium h-full min-h-[300px] flex flex-col items-center justify-center p-20 text-center border-dashed border-stone-200 bg-stone-50/20 rounded-2xl">
+              <div id="fe-awaiting-card" className="card-premium h-full min-h-[300px] flex flex-col items-center justify-center p-8 sm:p-20 text-center border-dashed border-stone-200 bg-stone-50/20 rounded-2xl">
                  <div className="p-4 bg-white rounded-full shadow-sm mb-4 border border-stone-100">
                   <Layers className="w-10 h-10 text-stone-300 animate-pulse" />
                  </div>

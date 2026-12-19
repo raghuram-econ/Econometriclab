@@ -340,7 +340,7 @@ ${apaParagraph || 'No APA academic narrative has been synthesized in this sessio
         </div>
         
         {/* Sub-Tab Selection */}
-        <div className="flex bg-stone-100 p-1 rounded-xl shrink-0 self-start md:self-center">
+        <div className="flex flex-wrap sm:flex-nowrap overflow-x-auto max-w-full bg-stone-100 p-1 rounded-xl shrink-0 self-start md:self-center gap-1">
           <button
             onClick={() => setActiveTab('draft')}
             className={cn(
@@ -415,7 +415,7 @@ ${apaParagraph || 'No APA academic narrative has been synthesized in this sessio
               { key: 'diagnostics', label: '5. Diagnostic & Robustness Checks' }
             ].map(sec => (
               <div key={sec.key} className="card-premium p-6 bg-white space-y-4">
-                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">{sec.label}</h3>
                   <button
                     onClick={() => handleGenerateSection(sec.key as keyof ManuscriptSections, sec.label)}
@@ -536,7 +536,7 @@ ${apaParagraph || 'No APA academic narrative has been synthesized in this sessio
       {/* TAB 2: LATEX BOOKTABS */}
       {activeTab === 'latex' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">
               LaTeX Standard Regression Table (Booktabs Style)
             </h3>
@@ -562,7 +562,7 @@ ${apaParagraph || 'No APA academic narrative has been synthesized in this sessio
       {/* TAB 3: APA WRITE-UP */}
       {activeTab === 'apa' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">
               APA Academic Narrative Paragraph
             </h3>
@@ -595,7 +595,7 @@ ${apaParagraph || 'No APA academic narrative has been synthesized in this sessio
               </div>
             </div>
           ) : (
-            <div className="p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl h-64 flex flex-col justify-center items-center">
+            <div className="p-6 sm:p-12 text-center bg-stone-50 border border-stone-200 rounded-2xl min-h-[16rem] flex flex-col justify-center items-center">
               <FileText className="w-10 h-10 text-stone-300 mb-2" />
               <h4 className="text-sm font-bold text-stone-600">No APA Paragraph Synthesized</h4>
               <p className="text-xs text-stone-400 font-serif italic max-w-sm mt-1">

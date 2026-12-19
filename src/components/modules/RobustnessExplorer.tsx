@@ -292,11 +292,11 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
     <div className="space-y-8 animate-in fade-in duration-500">
       
       {/* SECTION TABS */}
-      <div className="flex border-b border-slate-200">
+      <div className="flex border-b border-slate-200 overflow-x-auto">
         <button
           onClick={() => setActiveTab('bench')}
           className={cn(
-            "py-3 px-6 text-sm font-semibold border-b-2 transition-all font-mono tracking-tight",
+            "py-3 px-4 sm:px-6 text-xs sm:text-sm font-semibold border-b-2 transition-all font-mono tracking-tight whitespace-nowrap shrink-0",
             activeTab === 'bench' 
               ? "border-slate-900 text-slate-900 bg-slate-50/50" 
               : "border-transparent text-slate-400 hover:text-slate-600"
@@ -307,13 +307,13 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
         <button
           onClick={() => setActiveTab('curve')}
           className={cn(
-            "py-3 px-6 text-sm font-semibold border-b-2 transition-all font-mono tracking-tight flex items-center gap-2",
+            "py-3 px-4 sm:px-6 text-xs sm:text-sm font-semibold border-b-2 transition-all font-mono tracking-tight flex items-center gap-2 whitespace-nowrap shrink-0",
             activeTab === 'curve' 
               ? "border-slate-900 text-slate-900 bg-slate-50/50" 
               : "border-transparent text-slate-400 hover:text-slate-600"
           )}
         >
-          <LineChart className="w-4 h-4" /> Multiverse Specification Curve (Beta)
+          <LineChart className="w-4 h-4 shrink-0" /> Multiverse Specification Curve (Beta)
         </button>
       </div>
 
@@ -335,7 +335,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                   <h2 className="text-xl font-bold text-slate-950 tracking-tight">Robustness Audit</h2>
                   <p className="text-sm text-slate-500 mt-1 italic font-serif">Compare model specifications side-by-side to verify parameter stability under varying assumptions.</p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-2 sm:gap-3">
                   {items.length > 0 && (
                     <button
                       onClick={() => setIsComparisonOpen(true)}
@@ -363,7 +363,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
               </div>
 
               {story && (
-                <div className="card-premium bg-blue-50/50 border-blue-100 p-8 space-y-4 animate-in slide-in-from-top-4 duration-500">
+                <div className="card-premium bg-blue-50/50 border-blue-100 p-5 sm:p-8 space-y-4 animate-in slide-in-from-top-4 duration-500">
                   <div className="flex items-center gap-2 mb-4 border-b border-blue-100 pb-4">
                      <div className="p-1.5 bg-blue-600 rounded">
                         <Sparkles className="w-4 h-4 text-white" />
@@ -461,7 +461,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                 <div className="card-premium p-8 bg-slate-50 border-none">
+                 <div className="card-premium p-5 sm:p-8 bg-slate-50 border-none">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-4 font-mono flex items-center gap-2">
                        <AlertTriangle className="w-4 h-4 text-amber-500" /> Parameter Stability
                     </h3>
@@ -470,7 +470,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                     </p>
                  </div>
 
-                 <div className="card-premium p-8 bg-slate-50 border-none">
+                 <div className="card-premium p-5 sm:p-8 bg-slate-50 border-none">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-4 font-mono flex items-center gap-2">
                        <TrendingUp className="w-4 h-4 text-blue-500" /> Causal Validation
                     </h3>
@@ -497,7 +497,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
               </p>
             </div>
             {curveResults.length > 0 && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button 
                   onClick={exportCSV} 
                   className="btn-secondary py-2 px-4 flex items-center gap-2 text-xs font-mono"
@@ -632,7 +632,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                           }}
                           disabled={isRunning}
                           className={cn(
-                            "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-mono border transition-all",
+                            "px-3 py-2 sm:py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-mono border transition-all",
                             active 
                               ? "bg-slate-900 border-slate-900 text-white" 
                               : "bg-white border-slate-200 text-slate-500 hover:border-slate-300"
@@ -665,7 +665,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                           }}
                           disabled={isRunning}
                           className={cn(
-                            "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-mono border transition-all",
+                            "px-3 py-2 sm:py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-mono border transition-all",
                             active 
                               ? "bg-slate-900 border-slate-900 text-white" 
                               : "bg-white border-slate-200 text-slate-500 hover:border-slate-300"
@@ -698,7 +698,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                           }}
                           disabled={isRunning}
                           className={cn(
-                            "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-mono border transition-all",
+                            "px-3 py-2 sm:py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-mono border transition-all",
                             active 
                               ? "bg-slate-900 border-slate-900 text-white" 
                               : "bg-white border-slate-200 text-slate-500 hover:border-slate-300"
@@ -979,8 +979,8 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                   </div>
 
                   {/* AI SUMMARY PANEL */}
-                  <div className="card-premium bg-blue-50/40 border-blue-100 p-8 space-y-4 animate-in slide-in-from-top-4 duration-500">
-                    <div className="flex items-center justify-between gap-2 border-b border-blue-100 pb-4">
+                  <div className="card-premium bg-blue-50/40 border-blue-100 p-5 sm:p-8 space-y-4 animate-in slide-in-from-top-4 duration-500">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 pb-4">
                       <div className="flex items-center gap-2">
                         <div className="p-1.5 bg-blue-600 rounded">
                           <Sparkles className="w-4 h-4 text-white" />
@@ -990,7 +990,7 @@ export default function RobustnessExplorer({ items, onClear }: RobustnessExplore
                       <button
                         onClick={() => handleGenerateAiSummary()}
                         disabled={isGeneratingAi}
-                        className="text-[9px] font-bold text-blue-700 bg-blue-100 hover:bg-blue-200/60 px-3 py-1.5 rounded-md font-mono flex items-center gap-1.5"
+                        className="text-[9px] font-bold text-blue-700 bg-blue-100 hover:bg-blue-200/60 px-3 py-2 sm:py-1.5 rounded-md font-mono flex items-center gap-1.5 shrink-0"
                       >
                         {isGeneratingAi ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                         Re-evaluate Summary

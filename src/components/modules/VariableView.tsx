@@ -58,7 +58,7 @@ export default function VariableView({ dataset, variableMetadata, onApplyMetadat
   if (!dataset) {
     return (
       <div className="max-w-4xl mx-auto py-12 px-4 text-center">
-        <div className="card-premium p-10 bg-white border border-stone-200 rounded-3xl shadow-sm space-y-6">
+        <div className="card-premium p-6 sm:p-10 bg-white border border-stone-200 rounded-3xl shadow-sm space-y-6">
           <div className="inline-flex p-4 rounded-full bg-amber-50 border border-amber-200 text-amber-600">
             <AlertCircle className="w-10 h-10" />
           </div>
@@ -145,7 +145,7 @@ export default function VariableView({ dataset, variableMetadata, onApplyMetadat
     <div className="space-y-6 max-w-6xl mx-auto pb-16 px-4 animate-in fade-in duration-300">
       
       {/* Header Panel */}
-      <div className="bg-gradient-to-br from-stone-900 to-stone-800 text-white rounded-3xl p-8 shadow-md border border-stone-700/50 relative overflow-hidden">
+      <div className="bg-gradient-to-br from-stone-900 to-stone-800 text-white rounded-3xl p-5 sm:p-8 shadow-md border border-stone-700/50 relative overflow-hidden">
         <div className="absolute right-0 top-0 opacity-10 pointer-events-none transform translate-x-12 -translate-y-12">
           <Settings className="w-80 h-80" />
         </div>
@@ -204,17 +204,17 @@ export default function VariableView({ dataset, variableMetadata, onApplyMetadat
               Editing these metadata items affects all current downstream regression outputs and statistical plots.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleResetDefaults}
-              className="px-3.5 py-1.5 text-xs font-mono border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-xl transition-all duration-200 flex items-center gap-1.5"
+              className="px-3.5 py-2.5 min-h-[40px] text-xs font-mono border border-stone-200 hover:bg-stone-100 text-stone-700 rounded-xl transition-all duration-200 flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Reset Defaults
             </button>
             <button
               onClick={handleApply}
               disabled={isApplying}
-              className="btn-primary px-4 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-mono transition-all duration-200 flex items-center gap-1.5 disabled:opacity-50"
+              className="btn-primary px-4 py-2.5 min-h-[40px] bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-mono transition-all duration-200 flex items-center gap-1.5 disabled:opacity-50"
             >
               {isApplying ? (
                 <>
@@ -234,11 +234,11 @@ export default function VariableView({ dataset, variableMetadata, onApplyMetadat
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-stone-200 bg-stone-100/60 font-mono text-[10px] text-stone-600 uppercase tracking-wider">
-                <th className="py-3.5 px-5 font-bold">Original Code/Column Name</th>
-                <th className="py-3.5 px-4 font-bold">Display Label (Human Friendly)</th>
-                <th className="py-3.5 px-4 font-bold">Variable Metric Type</th>
-                <th className="py-3.5 px-4 font-bold text-center">Missing Code (Scrub Value)</th>
-                <th className="py-3.5 px-5 font-bold">Variable Description / Academic Tooltip</th>
+                <th className="py-3.5 px-5 font-bold min-w-[140px]">Original Code/Column Name</th>
+                <th className="py-3.5 px-4 font-bold min-w-[170px]">Display Label (Human Friendly)</th>
+                <th className="py-3.5 px-4 font-bold min-w-[180px]">Variable Metric Type</th>
+                <th className="py-3.5 px-4 font-bold text-center min-w-[110px]">Missing Code (Scrub Value)</th>
+                <th className="py-3.5 px-5 font-bold min-w-[220px]">Variable Description / Academic Tooltip</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 font-serif text-stone-800">

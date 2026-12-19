@@ -41,7 +41,7 @@ export default function AboutResearch() {
         <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 border border-indigo-100 rounded-full text-[10px] font-mono font-bold uppercase tracking-widest text-indigo-600 shadow-sm">
           <GraduationCap className="w-3.5 h-3.5" /> PhD Research Instrument & Academic Protocol
         </div>
-        <h1 className="text-4xl md:text-5xl font-serif font-black tracking-tight text-stone-900 leading-tight italic">
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-black tracking-tight text-stone-900 leading-tight italic">
           About This Platform
         </h1>
         <p className="text-base text-stone-500 font-serif italic max-w-2xl mx-auto leading-relaxed">
@@ -53,7 +53,7 @@ export default function AboutResearch() {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
         
         {/* Section 1: Research Background */}
-        <div className="md:col-span-7 p-8 bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 flex flex-col justify-between">
+        <div className="md:col-span-7 p-5 sm:p-8 bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="p-3 bg-indigo-50 border border-indigo-100 rounded-2xl w-fit">
               <BookOpen className="w-6 h-6 text-indigo-600" />
@@ -74,7 +74,7 @@ export default function AboutResearch() {
         </div>
 
         {/* Section 2: Researcher Profile */}
-        <div className="md:col-span-5 p-8 bg-slate-950 text-white rounded-2xl shadow-xl space-y-5 border border-slate-800 flex flex-col justify-between">
+        <div className="md:col-span-5 p-5 sm:p-8 bg-slate-950 text-white rounded-2xl shadow-xl space-y-5 border border-slate-800 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl w-fit">
               <User className="w-6 h-6 text-indigo-400" />
@@ -97,7 +97,7 @@ export default function AboutResearch() {
               </div>
               <div className="border-b border-slate-800 pb-2">
                 <span className="text-slate-500 uppercase font-bold tracking-wider block text-[9px]">Email Address</span>
-                <a href="mailto:raghuram9361@gmail.com" className="text-indigo-400 hover:underline flex items-center gap-1">
+                <a href="mailto:raghuram9361@gmail.com" className="text-indigo-400 hover:underline flex items-center gap-1 break-all">
                   <Mail className="w-3.5 h-3.5 inline" /> raghuram9361@gmail.com
                 </a>
               </div>
@@ -116,7 +116,7 @@ export default function AboutResearch() {
       </div>
 
       {/* Section 3: Research Objectives */}
-      <div className="p-8 bg-stone-50 border border-stone-200 rounded-3xl space-y-6">
+      <div className="p-5 sm:p-8 bg-stone-50 border border-stone-200 rounded-3xl space-y-6">
         <div className="flex items-center gap-2 border-b border-stone-200 pb-3">
           <Target className="w-5 h-5 text-stone-700" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800 font-mono">
@@ -124,7 +124,7 @@ export default function AboutResearch() {
           </h3>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="p-5 bg-white border border-stone-200 rounded-xl space-y-2">
             <div className="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold font-mono text-xs">1</div>
             <h4 className="text-xs font-bold text-stone-900 uppercase font-sans">Design &amp; Develop</h4>
@@ -170,7 +170,7 @@ export default function AboutResearch() {
         <p className="text-xs text-stone-500 font-serif italic mb-4">
           The pre-loaded datasets, macro indicators, and policy timelines integrated throughout the interactive labs are parsed and modeled based on standard public-access academic data portals:
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 bg-white border border-stone-200 rounded-xl">
             <span className="font-bold text-stone-800 text-xs block font-mono">RBI Database (DBIE)</span>
             <span className="text-[10px] text-stone-500 leading-relaxed font-serif">Reserve Bank of India Database on Indian Economy—monthly interest rates, money aggregates, CPI target regimes.</span>
@@ -191,7 +191,7 @@ export default function AboutResearch() {
       </div>
 
       {/* Section 5: How to Cite This Platform */}
-      <div className="p-8 bg-white border border-stone-200 rounded-3xl space-y-4">
+      <div className="p-5 sm:p-8 bg-white border border-stone-200 rounded-3xl space-y-4">
         <div className="flex items-center gap-2 border-b border-stone-200 pb-3">
           <Quote className="w-5 h-5 text-indigo-500" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800 font-mono">
@@ -210,7 +210,7 @@ export default function AboutResearch() {
               {citationText}
             </p>
           </div>
-          <div className="flex items-center gap-4 pt-3 border-t border-slate-900 justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 pt-3 border-t border-slate-900 justify-between">
             <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
               <ShieldCheck className="w-4 h-4 text-emerald-400" /> Persistent Identifier & Open-Access Standard
             </div>
@@ -226,7 +226,7 @@ export default function AboutResearch() {
       </div>
 
       {/* Section 6: Acknowledgements */}
-      <div className="p-8 bg-stone-50 border border-stone-200 rounded-3xl space-y-4">
+      <div className="p-5 sm:p-8 bg-stone-50 border border-stone-200 rounded-3xl space-y-4">
         <div className="flex items-center gap-2 border-b border-stone-200 pb-3">
           <Heart className="w-5 h-5 text-rose-500" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800 font-mono">
@@ -244,7 +244,7 @@ export default function AboutResearch() {
       </div>
 
       {/* Section 7: Numerical Accuracy & Benchmarks */}
-      <div className="p-8 bg-white border border-stone-200 rounded-3xl space-y-4 shadow-sm group hover:border-indigo-200 transition-colors">
+      <div className="p-5 sm:p-8 bg-white border border-stone-200 rounded-3xl space-y-4 shadow-sm group hover:border-indigo-200 transition-colors">
         <div className="flex items-center gap-2 border-b border-stone-200 pb-3">
           <ShieldCheck className="w-5 h-5 text-indigo-500" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800 font-mono">
@@ -269,7 +269,7 @@ export default function AboutResearch() {
               </button>
             </div>
           </div>
-          <div className="flex gap-2 p-2 bg-slate-50 rounded-xl border border-slate-100">
+          <div className="flex flex-wrap justify-center gap-2 p-2 bg-slate-50 rounded-xl border border-slate-100">
             <div className="p-3 bg-white border border-emerald-100 rounded-lg text-center">
               <span className="block text-[8px] uppercase font-bold text-slate-400 font-mono">OLS HC1</span>
               <span className="text-xs font-bold text-emerald-600">±1e-4</span>

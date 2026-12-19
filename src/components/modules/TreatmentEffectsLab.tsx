@@ -337,7 +337,7 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
       />
 
       {!activeDataset ? (
-        <div className="p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
+        <div className="p-6 sm:p-12 text-center bg-white border border-stone-200 rounded-2xl shadow-sm space-y-4 max-w-xl mx-auto">
           <Scale className="w-12 h-12 text-indigo-500 mx-auto animate-pulse" />
           <h3 className="text-lg font-serif font-bold text-stone-900">Active Dataset Required</h3>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
@@ -455,7 +455,7 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
 
               {/* Guide card */}
               <div className="lg:col-span-8 space-y-6">
-                <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+                <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
                   <h4 className="text-lg font-serif font-bold text-stone-900">Propensity Score Matching (PSM) and ATT</h4>
                   <p className="text-xs text-stone-600 leading-relaxed font-serif">
                     When estimating the causal impact of training or policies, simple OLS is often biased due to self-selection (e.g. motivated people are more likely to apply for training AND have higher wages regardless). This is called **selection bias**.
@@ -469,13 +469,13 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
           )}
 
           {activeTab === 'att' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
-              <div className="border-b border-stone-100 pb-4 flex justify-between items-center">
-                <div>
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
+              <div className="border-b border-stone-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h4 className="text-lg font-serif font-bold text-stone-900">Average Treatment Effect on the Treated (ATT)</h4>
                   <p className="text-xs text-stone-500 font-mono mt-1">Outcome: {results.outcomeVar} | Treatment: {results.treatVar}</p>
                 </div>
-                <div className="px-3 py-1 bg-indigo-50 border border-indigo-100 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-700">
+                <div className="self-start sm:self-auto shrink-0 px-3 py-1 bg-indigo-50 border border-indigo-100 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-700">
                   N (Treated): {results.n_treated} | N (Control): {results.n_control}
                 </div>
               </div>
@@ -535,7 +535,7 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
           )}
 
           {activeTab === 'overlap' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <h4 className="text-lg font-serif font-bold text-stone-900">Common Support Overlap Check</h4>
               <p className="text-xs text-stone-600 font-serif leading-relaxed">
                 The chart below plots the density distribution of estimated propensity scores for both Treated and Control groups. For causal matching to be valid, we require **Common Support**: there must be overlapping propensity score ranges between Treated and Control subjects.
@@ -558,7 +558,7 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
           )}
 
           {activeTab === 'balance' && results && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-8 shadow-sm space-y-6">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-sm space-y-6">
               <h4 className="text-lg font-serif font-bold text-stone-900">Covariate Balance Check (Bias Reduction Table)</h4>
               <p className="text-xs text-stone-600 font-serif leading-relaxed">
                 The goal of propensity score matching is to ensure that Treated and Control units are balanced. The table below compares the mean values of each covariate before and after matching. If matching worked, the difference should be substantially reduced.

@@ -20,7 +20,7 @@ export function ResearchQuestionBuilder({ dataset: propDataset }: ResearchQuesti
   const hasVariables = variables.length > 0;
 
   return (
-    <div className="card-premium p-8 bg-white border-slate-100 space-y-12 animate-in fade-in slide-in-from-top-4 duration-500">
+    <div className="card-premium p-5 sm:p-8 bg-white border-slate-100 space-y-8 sm:space-y-12 animate-in fade-in slide-in-from-top-4 duration-500">
       <div className="space-y-2 pb-6 border-b border-slate-100">
          <h2 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
            <BrainCircuit className="w-6 h-6 text-blue-600" />
@@ -35,7 +35,7 @@ export function ResearchQuestionBuilder({ dataset: propDataset }: ResearchQuesti
         <div className="space-y-8">
           {/* outcome */}
           <div className="space-y-4">
-             <div className="flex items-center justify-between">
+             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 font-mono">
                  <Target className="w-3.5 h-3.5 text-blue-600" />
                  Outcome Variable (Y)
@@ -64,7 +64,7 @@ export function ResearchQuestionBuilder({ dataset: propDataset }: ResearchQuesti
 
           {/* explanatory */}
           <div className="space-y-4">
-             <div className="flex items-center justify-between">
+             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 font-mono">
                  <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
                  Key Explanatory Variable (X)
@@ -88,7 +88,7 @@ export function ResearchQuestionBuilder({ dataset: propDataset }: ResearchQuesti
                <MousePointer2 className="w-3.5 h-3.5 text-amber-600" />
                Empirical Objective
              </label>
-             <div className="grid grid-cols-3 gap-3">
+             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                {[
                  { id: 'explanation', label: 'Explain', icon: Lightbulb, color: 'text-amber-600', bg: 'bg-amber-50' },
                  { id: 'causal', label: 'Causal', icon: Target, color: 'text-rose-600', bg: 'bg-rose-50' },
@@ -112,7 +112,7 @@ export function ResearchQuestionBuilder({ dataset: propDataset }: ResearchQuesti
           </div>
         </div>
 
-        <div className="space-y-8 p-8 bg-slate-50 rounded-2xl border border-slate-100">
+        <div className="space-y-8 p-5 sm:p-8 bg-slate-50 rounded-2xl border border-slate-100">
            <div className="space-y-4">
               <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 font-mono">
                  <Lightbulb className="w-3.5 h-3.5 text-blue-400" />

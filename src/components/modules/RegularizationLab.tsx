@@ -241,9 +241,9 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50">
+    <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50">
       {/* Title Panel */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs relative overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-3xl" />
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -305,7 +305,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT COLUMN: CONTROLS & SPECIFICATION */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-6">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <Settings className="w-4 h-4 text-slate-500" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">Model Configuration</h3>
@@ -322,7 +322,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
                     setMethod(m);
                     if (m === 'ridge') setIsAutoLambda(false); // default ridge to manual lambda to demonstrate specific paths
                   }}
-                  className={`py-2 text-[10px] font-bold uppercase font-mono tracking-wider rounded-lg transition-all ${
+                  className={`py-2.5 sm:py-2 text-[10px] font-bold uppercase font-mono tracking-wider rounded-lg transition-all ${
                     method === m 
                       ? 'bg-white text-indigo-700 shadow-xs' 
                       : 'text-slate-500 hover:text-slate-800 hover:bg-white/40'
@@ -361,14 +361,14 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
                   <button
                     key={v}
                     onClick={() => handleIndepToggle(v)}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-left rounded-lg text-xs transition-all ${
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 sm:py-2 text-left rounded-lg text-xs transition-all ${
                       indepVars.includes(v)
                         ? 'bg-indigo-50 border border-indigo-100 text-indigo-900'
                         : 'border border-transparent text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="font-mono">{v}</span>
-                    {indepVars.includes(v) && <Check className="w-3.5 h-3.5 text-indigo-600" />}
+                    <span className="font-mono truncate">{v}</span>
+                    {indepVars.includes(v) && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
                   </button>
                 ))}
                 {variableNames.length === 0 && (
@@ -515,7 +515,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
                   <div className="h-56 w-full text-xs">
                     {coefficientPath && (
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={coefficientPath} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
+                        <LineChart data={coefficientPath} margin={{ top: 5, right: 8, left: 0, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                           <XAxis 
                             dataKey="logLambda" 
@@ -557,7 +557,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
                   <div className="h-56 w-full text-xs flex items-center justify-center">
                     {isAutoLambda && cvResultsData ? (
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={cvResultsData} margin={{ top: 5, right: 5, left: -15, bottom: 5 }}>
+                        <LineChart data={cvResultsData} margin={{ top: 5, right: 8, left: 0, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                           <XAxis 
                             dataKey="logLambda" 
@@ -582,7 +582,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
                         </LineChart>
                       </ResponsiveContainer>
                     ) : (
-                      <div className="text-center p-8 text-slate-400 italic text-xs font-serif leading-relaxed">
+                      <div className="text-center p-4 sm:p-8 text-slate-400 italic text-xs font-serif leading-relaxed">
                         Cross-Validation was skipped because lambda was set manually. Enable "Auto (CV)" to view the bias-variance trade-off curve.
                       </div>
                     )}
@@ -614,7 +614,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
                     <p>
                       Through l1-penalization, coordinate descent zeroed out <strong className="text-amber-400">{indepVars.length - estimationResults.selectedVars.length}</strong> non-informative covariates, successfully selecting <strong className="text-emerald-400">{estimationResults.selectedVars.length}</strong> variables. 
                       {indepVars.length - estimationResults.selectedVars.length > 0 ? (
-                        <span> The removed (zeroed out) variables are: <code className="text-indigo-300 font-mono text-[11px] bg-slate-800 px-1.5 py-0.5 rounded">{indepVars.filter(v => !estimationResults.selectedVars.includes(v)).join(', ')}</code>.</span>
+                        <span> The removed (zeroed out) variables are: <code className="text-indigo-300 font-mono text-[11px] bg-slate-800 px-1.5 py-0.5 rounded break-words">{indepVars.filter(v => !estimationResults.selectedVars.includes(v)).join(', ')}</code>.</span>
                       ) : (
                         <span> All selected variables were retained at the current complexity threshold.</span>
                       )}
@@ -632,14 +632,14 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
 
               {/* Tabular Output: Coefficients Table */}
               <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <span className="text-[9px] font-bold font-mono uppercase tracking-widest text-slate-400">Regularization Outputs</span>
                     <h3 className="text-xs font-bold text-slate-800">Shrinkage Estimates vs. Traditional OLS</h3>
                   </div>
                   <button
                     onClick={handleExportCSV}
-                    className="px-3 py-1.5 border border-slate-200 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-all shadow-xs"
+                    className="px-3 py-2.5 sm:py-2 border border-slate-200 hover:bg-slate-50 rounded-lg text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-all shadow-xs shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Export CSV
@@ -747,7 +747,7 @@ export default function RegularizationLab({ onRunComplete }: RegularizationLabPr
             </>
           ) : (
             /* Blank state waiting for estimation */
-            <div className="h-full bg-white border border-slate-200 border-dashed rounded-2xl flex flex-col items-center justify-center text-center p-12 space-y-4">
+            <div className="h-full bg-white border border-slate-200 border-dashed rounded-2xl flex flex-col items-center justify-center text-center p-6 sm:p-12 space-y-4">
               <div className="p-4 bg-slate-50 rounded-full text-slate-400">
                 <Sliders className="w-8 h-8" />
               </div>

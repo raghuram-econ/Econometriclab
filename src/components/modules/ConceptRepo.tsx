@@ -77,9 +77,9 @@ export function ConceptRepo() {
         {/* Detail View */}
         <div className="lg:col-span-8 min-h-[600px]">
            {currentConcept ? (
-             <div className="card-premium p-10 bg-white border-slate-100 space-y-10 animate-in fade-in slide-in-from-right-4 duration-500">
+             <div className="card-premium p-5 sm:p-10 bg-white border-slate-100 space-y-10 animate-in fade-in slide-in-from-right-4 duration-500">
                 <div className="space-y-4">
-                   <div className="flex items-center justify-between">
+                   <div className="flex flex-wrap items-center justify-between gap-2">
                      <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600 font-mono bg-blue-50 px-3 py-1 rounded-full">
                         {currentConcept.category}
                      </span>
@@ -90,7 +90,7 @@ export function ConceptRepo() {
                        <ArrowLeft className="w-3 h-3" /> Back to library
                      </button>
                    </div>
-                   <h3 className="text-4xl font-bold tracking-tight text-slate-900">{currentConcept.title}</h3>
+                   <h3 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">{currentConcept.title}</h3>
                    <p className="text-xl text-slate-500 font-serif italic leading-relaxed">
                       {currentConcept.plainExplanation}
                    </p>
@@ -103,7 +103,7 @@ export function ConceptRepo() {
                          <h4 className="text-xs font-bold uppercase tracking-wider">Formal Econometric Definition</h4>
                       </div>
                       <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                         <p className="text-xs font-mono text-slate-700 leading-relaxed">
+                         <p className="text-xs font-mono text-slate-700 leading-relaxed break-words">
                             {currentConcept.formalMeaning}
                          </p>
                       </div>
@@ -143,7 +143,7 @@ export function ConceptRepo() {
                       </div>
                    </div>
 
-                   <div className="mt-8 p-6 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-between">
+                   <div className="mt-8 p-5 sm:p-6 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                          <Search className="w-4 h-4 text-slate-400" />
                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter">Usage in Lab: {currentConcept.whereItAppears}</span>
@@ -158,7 +158,7 @@ export function ConceptRepo() {
                 </div>
              </div>
            ) : (
-             <div className="h-full flex flex-col items-center justify-center text-center p-20 bg-slate-50/50 border-2 border-dashed border-slate-100 rounded-3xl opacity-50 space-y-6">
+             <div className="h-full flex flex-col items-center justify-center text-center p-8 sm:p-20 bg-slate-50/50 border-2 border-dashed border-slate-100 rounded-3xl opacity-50 space-y-6">
                 <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm">
                    <BookOpen className="w-8 h-8 text-slate-300" />
                 </div>
@@ -175,7 +175,7 @@ export function ConceptRepo() {
 
       {/* Featured Insight */}
       {!currentConcept && (
-        <div className="card-premium p-10 bg-slate-900 text-white overflow-hidden relative">
+        <div className="card-premium p-6 sm:p-10 bg-slate-900 text-white overflow-hidden relative">
           <div className="absolute top-0 right-0 p-8 opacity-5">
              <BookOpen className="w-64 h-64" />
           </div>
