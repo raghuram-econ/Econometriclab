@@ -1,12 +1,10 @@
 import os
 import hmac
+import math
 from fastapi import FastAPI, HTTPException, Header, Security
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional, Any, Dict
-import pandas as pd
-import numpy as np
-import statsmodels.api as sm
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -49,7 +47,7 @@ def get_stars(p: float) -> str:
 def safe_float(val) -> Optional[float]:
     try:
         f = float(val)
-        return None if (np.isnan(f) or np.isinf(f)) else round(f, 6)
+        return None if (math.isnan(f) or math.isinf(f)) else round(f, 6)
     except: return None
 
 def build_coef_row(name, est, se, t, p) -> dict:
@@ -115,6 +113,7 @@ def health(): return {"status": "ok", "message": "Economics Lab backend is runni
 @app.post("/api/run-cox-ph")
 def run_cox_ph(req: CoxPHRequest):
     try:
+        import pandas as pd
         from lifelines import CoxPHFitter
         df = pd.DataFrame(req.data).dropna(subset=[req.durationVar,req.eventVar]+req.covariates)
         cols = [req.durationVar, req.eventVar] + req.covariates
@@ -145,6 +144,8 @@ def run_cox_ph(req: CoxPHRequest):
 @app.post("/api/run-quantile")
 def run_quantile(req: QuantileRequest):
     try:
+        import pandas as pd
+        import statsmodels.api as sm
         if not (0 < req.quantile < 1):
             raise HTTPException(
                 status_code=422,
@@ -204,6 +205,7 @@ def run_quantile(req: QuantileRequest):
 @app.post("/python/marginal-effects")
 def get_marginal_effects(req: MarginalEffectsRequest):
     try:
+        import numpy as np
         from statsmodels.discrete.discrete_model import Logit, Probit
         # Convert y and X to numpy arrays
         y = np.array(req.y, dtype=float)
@@ -259,6 +261,7 @@ def get_marginal_effects(req: MarginalEffectsRequest):
 @app.post("/python/heckman")
 def run_heckman(req: HeckmanRequest):
     try:
+        import numpy as np
         from statsmodels.discrete.discrete_model import Probit
         from statsmodels.regression.linear_model import OLS
         from scipy.stats import norm
@@ -623,9 +626,7 @@ def run_survey_ols(req: SurveyOLSRequest):
 
 
 from fastapi import UploadFile, File
-import pyreadstat
 import tempfile
-import os
 
 @app.post("/api/parse-sav")
 async def parse_sav(file: UploadFile = File(...)):
@@ -636,6 +637,7 @@ async def parse_sav(file: UploadFile = File(...)):
 
     tmp_path = None
     try:
+        import pyreadstat
         # Create a temporary file and stream content chunk by chunk to verify the actual size
         total_size = 0
         with tempfile.NamedTemporaryFile(delete=False, suffix=".sav") as tmp:
@@ -1421,6 +1423,7 @@ def run_staggered_did(req: StaggeredDIDRequest):
     """Callaway-Sant'Anna staggered-adoption DiD via `csdid`, a faithful Python
     port of R's `did` package (att_gt + aggte), matching its parameters."""
     try:
+        import numpy as np
         import pandas as pd
         from csdid.att_gt import ATTgt
 
@@ -1483,8 +1486,9 @@ class ARIMARequest(BaseModel):
 @app.post("/python/arima-full")
 def run_arima_full(req: ARIMARequest):
     try:
-        from statsmodels.tsa.arima.model import ARIMA
+        import numpy as np
         import pandas as pd
+        from statsmodels.tsa.arima.model import ARIMA
         if not np.all(np.isfinite(req.series)):
             raise HTTPException(status_code=422, detail="The series must contain only finite numeric values.")
         if req.p + req.q > 8:
@@ -1546,4 +1550,4 @@ def run_arima_full(req: ARIMARequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))
