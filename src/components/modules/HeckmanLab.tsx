@@ -10,15 +10,12 @@ import {
   GraduationCap,
   Sparkles,
   BookOpen,
-  ArrowRight,
-  Clipboard,
-  Check
+  ArrowRight
 } from 'lucide-react';
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
-import { ReplicationCodeAgent } from '../shared/ReplicationCodeAgent';
-import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import ShowCode from '../shared/ShowCode';
 import { runHeckman } from '../../services/apiClient';
 
 interface HeckmanLabProps {
@@ -68,10 +65,6 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [results, setResults] = useState<any | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Replication code tabs
-  const [replicationLang, setReplicationLang] = useState<'r' | 'stata' | 'python'>('r');
-  const [copied, setCopied] = useState<boolean>(false);
 
   // Automatically pre-populate default variables for the master dataset
   React.useEffect(() => {
@@ -208,7 +201,16 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
       setActiveTab('results');
 
       if (onRunComplete) {
-        onRunComplete(response, `HECKMAN TWO-STEP: ${outcomeY.toUpperCase()} ~ ${outcomeX.join(' + ')} [Selection: ${selectionS.toUpperCase()} ~ ${outcomeX.concat(exclusionZ).join(' + ')}]`);
+        onRunComplete(
+          {
+            ...response,
+            outcomeY,
+            outcomeX,
+            selectionS,
+            exclusionZ,
+          },
+          `HECKMAN TWO-STEP: ${outcomeY} ~ ${outcomeX.join(' + ')} [Selection: ${selectionS} ~ ${outcomeX.concat(exclusionZ).join(' + ')}]`,
+        );
       }
     } catch (err: any) {
       console.error(err);
@@ -216,83 +218,6 @@ export default function HeckmanLab({ dataset: propDataset, onRunComplete }: Heck
     } finally {
       setIsRunning(false);
     }
-  };
-
-  // Replication code generator
-  const replicationCode = useMemo(() => {
-    const xFormula = outcomeX.join(' + ');
-    const selectionFormula = [...outcomeX, ...exclusionZ].join(' + ');
-    
-    return {
-      r: `# R Script - Heckman Two-Step Selection Model
-# Requires the 'sampleSelection' package
-# install.packages("sampleSelection")
-library(sampleSelection)
-
-# Load your dataset
-df <- read.csv(file.choose())
-
-# Ensure selection indicator is logical (TRUE/FALSE)
-df$selected_logical <- df$${selectionS} == 1
-
-# Estimate Heckman model using the two-step method
-heck_model <- heckit(
-  selection = selected_logical ~ ${selectionFormula},
-  outcome = ${outcomeY} ~ ${xFormula},
-  data = df,
-  method = "2step"
-)
-
-# Print full estimation results
-summary(heck_model)`,
-
-      stata: `* Stata Command - Heckman Two-Step Selection Model
-* Load your dataset
-import delimited "your_dataset_path.csv", clear
-
-* Estimate Heckman selection model with exclusion restriction
-heckman ${outcomeY} ${xFormula}, select(${selectionS} = ${selectionFormula}) twostep
-
-* Display detailed results
-estimates display`,
-
-      python: `# Python - Heckman two-step (Heckit) selection model
-# Requires: pandas, numpy, scipy, statsmodels
-import numpy as np
-import pandas as pd
-import statsmodels.api as sm
-from scipy.stats import norm
-
-df = pd.read_csv("your_dataset_path.csv")
-selection_cols = ["${selectionS}", ${[...outcomeX, ...exclusionZ].map(v => `"${v}"`).join(', ')}]
-outcome_cols = ["${outcomeY}", ${outcomeX.map(v => `"${v}"`).join(', ')}]
-df = df.replace([np.inf, -np.inf], np.nan)
-
-# First stage: probit selection equation, estimated for all rows with selection data.
-s = df.dropna(subset=selection_cols).copy()
-X_s = sm.add_constant(s[[${[...outcomeX, ...exclusionZ].map(v => `"${v}"`).join(', ')}]], has_constant="add")
-probit = sm.Probit(s["${selectionS}"].astype(int), X_s).fit(disp=False)
-s["linear_index"] = probit.predict(X_s, linear=True)
-s["inverse_mills"] = norm.pdf(s["linear_index"]) / np.clip(norm.cdf(s["linear_index"]), 1e-12, None)
-
-# Second stage: outcome equation among selected observations, adding the inverse Mills ratio.
-observed = s.loc[s["${selectionS}"].astype(int) == 1].dropna(subset=outcome_cols).copy()
-X_y = sm.add_constant(observed[[${outcomeX.map(v => `"${v}"`).join(', ')}]], has_constant="add")
-X_y["inverse_mills"] = observed["inverse_mills"]
-heckit_second_stage = sm.OLS(observed["${outcomeY}"], X_y).fit()
-print("Selection Probit:")
-print(probit.summary())
-print("Outcome regression with inverse Mills ratio:")
-print(heckit_second_stage.summary())
-print("Note: OLS second-stage standard errors are not Heckman-corrected; use a dedicated Heckman MLE/two-step implementation for formal inference.)`
-    };
-  }, [outcomeY, outcomeX, selectionS, exclusionZ]);
-
-  const handleCopyCode = () => {
-    const textToCopy = replicationCode[replicationLang];
-    navigator.clipboard.writeText(textToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -704,65 +629,19 @@ print("Note: OLS second-stage standard errors are not Heckman-corrected; use a d
           </div>
 
           {/* Code replication panel */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="space-y-0.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  Econometric Code Replication (R, Stata & Python)
-                </h3>
-                <p className="text-[10px] text-slate-500">
-                  Copy this exact script layout to replicate your results in external high-level academic software.
-                </p>
-              </div>
-              <div className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                <button
-                  onClick={() => setReplicationLang('r')}
-                  className={`px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all ${replicationLang === 'r' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  R
-                </button>
-                <button
-                  onClick={() => setReplicationLang('stata')}
-                  className={`px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all ${replicationLang === 'stata' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  Stata
-                </button>
-                <button
-                  onClick={() => setReplicationLang('python')}
-                  className={`px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all ${replicationLang === 'python' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  Python
-                </button>
-              </div>
-            </div>
-
-            <div className="relative group bg-slate-950 rounded-xl p-5 border border-slate-800 overflow-hidden">
-              <button
-                onClick={handleCopyCode}
-                className="absolute right-4 top-4 p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-all shadow-sm z-10"
-                title="Copy Replication Code"
-              >
-                {copied ? <Check className="w-4 h-4 text-emerald-400 animate-pulse" /> : <Clipboard className="w-4 h-4" />}
-              </button>
-              <pre className="text-xs font-mono text-slate-200 leading-relaxed overflow-x-auto select-all max-h-80 whitespace-pre">
-                <code>
-                  {replicationCode[replicationLang]}
-                </code>
-              </pre>
-            </div>
-            <ReplicationCodeAgent
-              language={replicationLang}
-              code={replicationCode[replicationLang]}
-              spec={createCanonicalAnalysisSpec({
-                module: 'heckman',
-                family: 'heckman',
-                outcome: outcomeY,
-                predictors: [...outcomeX, selectionS, ...exclusionZ],
-                datasetPath: activeDataset?.name,
-                options: { selection: selectionS, outcomeCovariates: outcomeX, exclusions: exclusionZ, twoStep: true },
-              })}
-            />
-          </div>
+          <ShowCode
+            parameters={{
+              modelType: 'heckman',
+              yVariable: outcomeY,
+              xVariables: outcomeX,
+              filePath: activeDataset?.name,
+              options: {
+                selection: selectionS,
+                outcomeCovariates: outcomeX,
+                exclusions: exclusionZ,
+              },
+            }}
+          />
         </div>
       )}
 

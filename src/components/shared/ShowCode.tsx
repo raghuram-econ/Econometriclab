@@ -7,11 +7,12 @@ import { generateQuantileReplicationCode } from '../../lib/replication/quantileC
 import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
 import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
+import { generateLimitedCountReplicationCode } from '../../lib/replication/limitedCountCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
   parameters: {
-    modelType: "ols" | "quantile" | "logit" | "probit" | "panel_fe" | "panel_re" | "iv" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch" | "survival_cox" | "poisson" | "negbin" | "tobit";
+    modelType: "ols" | "quantile" | "logit" | "probit" | "ordered" | "tobit" | "poisson" | "negbin" | "heckman" | "panel_fe" | "panel_re" | "iv" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch" | "survival_cox";
     yVariable: string;
     xVariables: string[];
     filePath?: string;
@@ -48,6 +49,11 @@ export interface ShowCodeProps {
       irfHorizon?: number;
       cutoff?: number; // left-censoring point for Tobit
       limitedType?: string;
+      selection?: string;
+      outcomeCovariates?: string[];
+      exclusions?: string[];
+      categories?: number[];
+      binaryMap?: { zero: string; one: string };
     };
   };
 }
@@ -107,10 +113,10 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   // Single-pass tokenizer so HTML attributes never collide with #, quotes, or keywords
   const highlightCode = (code: string, language: 'stata' | 'r' | 'python') => {
     const tokenRegex = language === 'stata'
-      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort|dfuller|pperron|kpss|egranger|vecrank|var|vargranger|varstable|arch|irf|create|table)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in|lags|maxlag|notrend|trend|nocons|distribution|arch|garch|oirf|impulse|response|step|replace)\b/gm
+      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|ologit|margins|heckman|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort|dfuller|pperron|kpss|egranger|vecrank|var|vargranger|varstable|arch|irf|create|table)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in|lags|maxlag|notrend|trend|nocons|distribution|arch|garch|oirf|impulse|response|step|replace|dydx|select|twostep|irr)\b/gm
       : language === 'r'
-        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length|urca|ur\.df|ur\.kpss|ur\.pp|ca\.jo|vars|VAR|causality|irf|rugarch|ugarchspec|ugarchfit|show|likelihood|infocriteria|seq_len|as\.numeric)\b/g
-        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time|adfuller|kpss|PhillipsPerron|coint|coint_johansen|VAR|arch_model|test_causality|irf|to_numpy|astype|rescale)\b/g;
+        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|clm|ordered|ordinal|MASS|AER|sampleSelection|heckit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length|urca|ur\.df|ur\.kpss|ur\.pp|ca\.jo|vars|VAR|causality|irf|rugarch|ugarchspec|ugarchfit|show|likelihood|infocriteria|seq_len|as\.numeric|ifelse|trimws|as\.character|dnorm|exp|unique|sort|table|sum)\b/g
+        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|OrderedModel|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|get_margeff|transform_threshold_params|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time|adfuller|kpss|PhillipsPerron|coint|coint_johansen|VAR|arch_model|test_causality|irf|to_numpy|astype|rescale|minimize|Categorical|norm|exp|sqrt|maximum|diag)\b/g;
 
     const nodes: React.ReactNode[] = [];
     let lastIndex = 0;
@@ -687,6 +693,17 @@ print(results.summary())`;
       || modelType === 'garch'
     ) {
       return generateAdvancedTimeSeriesCode(analysisSpec, activeTab);
+    }
+    if (
+      modelType === 'logit'
+      || modelType === 'probit'
+      || modelType === 'ordered'
+      || modelType === 'tobit'
+      || modelType === 'poisson'
+      || modelType === 'negbin'
+      || modelType === 'heckman'
+    ) {
+      return generateLimitedCountReplicationCode(analysisSpec, activeTab);
     }
     let raw: string;
     switch (activeTab) {

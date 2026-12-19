@@ -217,7 +217,10 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
           n: result.n,
           k,
           df: result.df,
-          type: lpModelType
+          type: lpModelType,
+          yVar: lpOutcome,
+          xVars: lpPredictors,
+          binaryMap: binaryCodebook.get(lpOutcome),
         };
 
         setLpResult(results);
@@ -283,6 +286,8 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
         olsUncensored,
         tobitMLE,
         cutoff,
+        yVar: tobitOutcome,
+        xVars: tobitPredictors,
         specification: `Tobit Type I (Censored at ${cutoff}): ${tobitOutcome} ~ ${tobitPredictors.join(' + ')}`
       };
 
@@ -304,6 +309,8 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
       const model = estimateOrdinalLogit(dataset.data || [], orderedOutcome, orderedPredictors);
       const formattedResult = {
         ...model,
+        yVar: orderedOutcome,
+        xVars: orderedPredictors,
         specification: `Proportional-Odds Ordered Logit: ${orderedOutcome} ~ ${orderedPredictors.join(' + ')}`
       };
 
@@ -317,26 +324,6 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
       alert(`Estimation error: ${err.message || err}`);
     }
   };
-
-  // Replication code for the genuine proportional-odds cumulative logit MLE.
-  const orderedReplicationCode = useMemo(() => {
-    if (!orderedResult) return null;
-    const quote = (value: string) => JSON.stringify(value);
-    const categories: number[] = orderedResult.categories;
-    const predictors = orderedPredictors.map((name, index) => ({ name, alias: `x${index + 1}` }));
-    const aliases = predictors.map(item => item.alias);
-    const predictorFormula = aliases.join(' + ');
-    const sourceNames = [orderedOutcome, ...orderedPredictors];
-    const stataMissing = sourceNames.map(name => `missing(${name})`).join(' | ');
-    const stataProbabilityVariables = categories.map((_, index) => `pr${index + 1}`).join(' ');
-    const stata = `* Export the active app dataset as your_data.csv and set this as Stata's working directory.\nclear all\nimport delimited using "your_data.csv", clear varnames(1)\ndrop if ${stataMissing}\nquietly ologit ${orderedOutcome}\nestimates store ordered_null\nologit ${orderedOutcome} ${orderedPredictors.join(' ')}\nestimates store ordered_logit\nlrtest ordered_null ordered_logit\nestimates restore ordered_logit\nestat ic\ndisplay "Log likelihood = " e(ll)\ndisplay "McFadden pseudo-R2 = " e(r2_p)\n\n* Predicted probabilities for all response categories\npredict ${stataProbabilityVariables}, pr\nsummarize ${stataProbabilityVariables}`;
-    const rColumns = predictors.map(item => `  ${item.alias} = suppressWarnings(as.numeric(as.character(raw[[${quote(item.name)}]])))`).join(',\n');
-    const r = `# Install ordinal from CRAN if it is not already installed.\nif (!requireNamespace("ordinal", quietly = TRUE)) {\n  install.packages("ordinal", repos = "https://cloud.r-project.org")\n}\nlibrary(ordinal)\n\n# Select the CSV dataset used in the app.\nraw <- read.csv(file.choose(), check.names = FALSE)\nd <- data.frame(\n  y = suppressWarnings(as.numeric(as.character(raw[[${quote(orderedOutcome)}]]))),\n${rColumns}\n)\nd <- d[complete.cases(d), , drop = FALSE]\nd$y <- ordered(d$y, levels = c(${categories.join(', ')}))\n\nmodel <- clm(y ~ ${predictorFormula}, data = d, link = "logit")\nsummary(model)\nAIC(model)\nBIC(model)\nlogLik(model)\n\n# McFadden pseudo-R2 and LR test against an intercept-only model\ncounts <- table(d$y)\nnull_logLik <- sum(counts * log(counts / sum(counts)))\nLR <- 2 * (as.numeric(logLik(model)) - null_logLik)\ndf <- length(c(${aliases.map(quote).join(', ')}))\nc(LR_chisq = LR, df = df, p_value = pchisq(LR, df, lower.tail = FALSE))\n1 - as.numeric(logLik(model)) / null_logLik\nexp(coef(model)[c(${aliases.map(quote).join(', ')} )])\n\n# Average predicted probability for each response category\nprobabilities <- predict(model, newdata = d[c(${aliases.map(quote).join(', ')} )], type = "prob")$fit\ncolMeans(probabilities)`;
-    const pythonColumns = [`    "y": pd.to_numeric(raw[${quote(orderedOutcome)}], errors="coerce")`, ...predictors.map(item => `    ${quote(item.alias)}: pd.to_numeric(raw[${quote(item.name)}], errors="coerce")`)].join(',\n');
-    const python = `# Install once if needed: python -m pip install pandas statsmodels\nimport numpy as np\nimport pandas as pd\nfrom scipy.stats import chi2\nfrom statsmodels.miscmodels.ordinal_model import OrderedModel\n\n# Export the active app dataset as your_data.csv first.\nraw = pd.read_csv("your_data.csv")\nmodel_data = pd.DataFrame({\n${pythonColumns}\n}).dropna()\nmodel_data["y"] = pd.Categorical(\n    model_data["y"], categories=[${categories.join(', ')}], ordered=True\n)\n\n# Selected predictor mapping: ${predictors.map(item => `${item.alias} = ${item.name}`).join('; ')}\n# OrderedModel uses cutpoints; do not add a constant to the predictors.\nmodel = OrderedModel(\n    model_data["y"], model_data[[${aliases.map(quote).join(', ')}]], distr="logit"\n)\nresult = model.fit(method="bfgs", disp=False)\nprint(result.summary())\nprint("Cutpoints on the original predictor scale:", result.model.transform_threshold_params(result.params)[1:-1])\nprint("AIC:", result.aic)\nprint("BIC:", result.bic)\n\ncounts = model_data["y"].value_counts(sort=False)\nnull_loglik = (counts * np.log(counts / counts.sum())).sum()\nlr = 2 * (result.llf - null_loglik)\nprint("LR chi-square:", lr)\nprint("LR test p-value:", chi2.sf(lr, df=${predictors.length}))\nprint("McFadden pseudo-R2:", 1 - result.llf / null_loglik)\nprint("Odds ratios:", np.exp(result.params.loc[[${aliases.map(quote).join(', ')}]]))\n\n# Average predicted probability for each response category\nprobabilities = pd.DataFrame(\n    result.model.predict(result.params), columns=[${categories.join(', ')}]\n)\nprint(probabilities.mean())`;
-
-    return { stata, r, python };
-  }, [orderedResult, orderedOutcome, orderedPredictors]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -621,7 +608,7 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                       yVariable: lpOutcome,
                       xVariables: lpPredictors,
                       filePath: dataset?.name,
-                      options: {}
+                      options: { binaryMap: binaryCodebook.get(lpOutcome) }
                     }}
                   />
                 </div>
@@ -919,28 +906,15 @@ export default function LimitedDependent({ dataset, onRunComplete }: LimitedDepe
                   </div>
                 </div>
 
-                {orderedReplicationCode && (
-                  <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900">Replication Code (Proportional-Odds Ordered Logit)</h3>
-                    <p className="text-xs text-stone-500 font-serif italic">
-                      Export the active dataset as your_data.csv, place it in each program's working directory, and run the corresponding script. These scripts use the selected variables and response-category order; small differences may arise from optimizer tolerances.
-                    </p>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Stata (.do)</span>
-                        <pre className="mt-1 p-4 bg-slate-900 rounded-xl font-mono text-[11px] text-red-300 overflow-x-auto whitespace-pre-wrap">{orderedReplicationCode.stata}</pre>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">R (.R)</span>
-                        <pre className="mt-1 p-4 bg-slate-900 rounded-xl font-mono text-[11px] text-blue-300 overflow-x-auto whitespace-pre-wrap">{orderedReplicationCode.r}</pre>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Python (.py)</span>
-                        <pre className="mt-1 p-4 bg-slate-900 rounded-xl font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap">{orderedReplicationCode.python}</pre>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <ShowCode
+                  parameters={{
+                    modelType: 'ordered',
+                    yVariable: orderedOutcome,
+                    xVariables: orderedPredictors,
+                    filePath: dataset?.name,
+                    options: { categories: orderedResult.categories }
+                  }}
+                />
               </div>
             )}
           </div>

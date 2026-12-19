@@ -8,6 +8,7 @@ import { generateQuantileReplicationCode } from '../../lib/replication/quantileC
 import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
 import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
 import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
+import { generateLimitedCountReplicationCode } from '../../lib/replication/limitedCountCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -32,7 +33,7 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
   const parseSpecification = (item: ModelHistoryItem) => {
     let yVar = 'y';
     let xVars: string[] = [];
-    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'limited' = 'ols';
+    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'limited' | 'poisson' | 'negbin' | 'heckman' = 'ols';
     let options: any = {};
 
     const spec = item.specification || '';
@@ -308,18 +309,69 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
       const orderedMatch = spec.match(/^Proportional-Odds Ordered Logit:\s*(.+?)\s*~\s*(.+)$/i);
       if (orderedMatch) {
         options.limitedType = 'ordered';
-        yVar = (orderedMatch[1] ?? '').trim();
-        xVars = (orderedMatch[2] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+        yVar = String(item.results?.yVar || (orderedMatch[1] ?? '').trim());
+        xVars = Array.isArray(item.results?.xVars)
+          ? item.results.xVars
+          : (orderedMatch[2] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+        if (Array.isArray(item.results?.categories)) {
+          options.categories = item.results.categories;
+        }
       } else {
-        const match = spec.match(/^(LOGIT|PROBIT|TOBIT(?:\s+TYPE\s+I)?)(?:\s+Model)?(?:\s*\([^)]*\))?:\s*(.+?)\s*~\s*(.+)$/i);
+        const match = spec.match(/^(LOGIT|PROBIT|TOBIT(?:\s+TYPE\s+I)?)(?:\s+Model)?(?:\s*\(([^)]*)\))?:\s*(.+?)\s*~\s*(.+)$/i);
         if (match) {
           options.limitedType = (match[1] ?? '').toLowerCase().startsWith('tobit') ? 'tobit' : (match[1] ?? '').toLowerCase();
-          yVar = (match[2] ?? '').trim();
-          xVars = (match[3] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+          yVar = String(item.results?.yVar || (match[3] ?? '').trim());
+          xVars = Array.isArray(item.results?.xVars)
+            ? item.results.xVars
+            : (match[4] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+          if (typeof item.results?.cutoff === 'number') {
+            options.cutoff = item.results.cutoff;
+          } else if (match[2]) {
+            const cutoffMatch = match[2].match(/Censored at\s*(-?\d+(?:\.\d+)?)/i);
+            if (cutoffMatch) options.cutoff = parseFloat(cutoffMatch[1]!);
+          }
+          if (item.results?.binaryMap) {
+            options.binaryMap = item.results.binaryMap;
+          }
         } else {
           options.unsupportedModuleType = `limited-dependent specification: ${spec}`;
         }
       }
+    } else if (moduleLower === 'glm') {
+      const res = item.results || {};
+      const familyRaw = String(res.family || spec.split(':')[0] || '').trim().toLowerCase();
+      const formulaPart = spec.includes(':') ? spec.split(':').slice(1).join(':') : spec;
+      const parts = formulaPart.split('~');
+      const parsedY = (parts[0] ?? '').trim() || 'y';
+      const parsedX = (parts[1] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+      yVar = String(res.yVar || parsedY);
+      xVars = Array.isArray(res.xVars) && res.xVars.length > 0 ? res.xVars.map(String) : parsedX;
+      if (familyRaw.includes('neg') || familyRaw === 'nb') {
+        modelType = 'negbin';
+      } else if (familyRaw.includes('logit')) {
+        modelType = 'limited';
+        options.limitedType = 'logit';
+      } else if (familyRaw.includes('probit')) {
+        modelType = 'limited';
+        options.limitedType = 'probit';
+      } else {
+        modelType = 'poisson';
+      }
+    } else if (moduleLower === 'heckman') {
+      modelType = 'heckman';
+      const res = item.results || {};
+      const heckMatch = spec.match(/HECKMAN[^:]*:\s*(.+?)\s*~\s*(.+?)\s*\[Selection:\s*(.+?)\s*~\s*(.+?)\]/i);
+      yVar = String(res.outcomeY || (heckMatch?.[1] ?? 'y')).trim();
+      const parsedOutcomeX = (heckMatch?.[2] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+      xVars = Array.isArray(res.outcomeX) && res.outcomeX.length > 0
+        ? res.outcomeX.map(String)
+        : (parsedOutcomeX.length > 0 ? parsedOutcomeX : ['x1']);
+      options.outcomeCovariates = xVars;
+      options.selection = String(res.selectionS || (heckMatch?.[3] ?? 'selected')).trim();
+      const parsedSelectionX = (heckMatch?.[4] ?? '').split('+').map(x => x.trim()).filter(Boolean);
+      options.exclusions = Array.isArray(res.exclusionZ)
+        ? res.exclusionZ.map(String)
+        : parsedSelectionX.filter(v => !xVars.includes(v));
     } else if (moduleLower) {
       // Unrecognized module type -- don't silently mislabel it as OLS.
       console.warn(`ReplicationCodeTab: no export template for module "${item.module}".`);
@@ -1014,8 +1066,14 @@ summary(ol_model)
     || modelType === 'johansen'
     || modelType === 'var'
     || modelType === 'garch';
+  const isLimitedCountModel = !options.unsupportedModuleType && (
+    modelType === 'limited'
+    || modelType === 'poisson'
+    || modelType === 'negbin'
+    || modelType === 'heckman'
+  );
   const auditLanguage = lang;
-  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel
+  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel && !isLimitedCountModel
     ? getPythonReplicationCode()
     : null;
   const unsupportedTarget = options.unsupportedModuleType || pythonResult?.unsupportedTarget;
@@ -1030,11 +1088,13 @@ summary(ol_model)
           ? generateArimaReplicationCode(analysisSpec, auditLanguage)
           : isAdvTsModel
             ? generateAdvancedTimeSeriesCode(analysisSpec, auditLanguage)
-            : lang === 'stata'
-              ? getStataReplicationCode()
-              : lang === 'r'
-                ? getRReplicationCode()
-                : pythonResult!.code;
+            : isLimitedCountModel
+              ? generateLimitedCountReplicationCode(analysisSpec, auditLanguage)
+              : lang === 'stata'
+                ? getStataReplicationCode()
+                : lang === 'r'
+                  ? getRReplicationCode()
+                  : pythonResult!.code;
   const filename = lang === 'stata'
     ? 'replicate_analysis.do'
     : lang === 'r'

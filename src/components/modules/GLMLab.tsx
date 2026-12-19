@@ -159,7 +159,9 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
             coefficients: mappedCoefficients,
             stats,
             family: modelName,
-            specification: `${yVar.toUpperCase()} ~ ${xVars.join(' + ')}`
+            yVar,
+            xVars,
+            specification: `${yVar} ~ ${xVars.join(' + ')}`
           };
 
           setResults(finalResults);
@@ -202,7 +204,9 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
             coefficients: mappedCoefficients,
             stats,
             family: modelName,
-            specification: `${yVar.toUpperCase()} ~ ${xVars.join(' + ')}`
+            yVar,
+            xVars,
+            specification: `${yVar} ~ ${xVars.join(' + ')}`
           };
 
           setResults(finalResults);
@@ -506,7 +510,7 @@ export default function GLMLab({ dataset: propDataset, onRunComplete }: GLMLabPr
                     modelType: family,
                     yVariable: yVar,
                     xVariables: xVars,
-                    filePath: propDataset?.name,
+                    filePath: activeDataset?.name,
                     options: {}
                   }}
                 />

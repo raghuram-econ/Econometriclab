@@ -96,7 +96,7 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
   },
   tobit: {
     r: /\btobit\s*\(/i,
-    python: /\b(?:Tobit|GenericLikelihoodModel)\b/i,
+    python: /\b(?:Tobit|tobit_neg_loglik|GenericLikelihoodModel)\b/i,
     stata: /^\s*tobit\s+/im,
   },
   ordered: {
@@ -186,7 +186,7 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
   },
   heckman: {
     r: /\bheckit\s*\(/i,
-    python: /\b(?:Probit|heckman)\s*\(/i,
+    python: /\bProbit\s*\([\s\S]*\binverse_mills\b|\bheckman\b/i,
     stata: /^\s*heckman\s+/im,
   },
   diagnostic: {
@@ -305,6 +305,7 @@ function hasListwiseDrop(code: string, language: ReplicationLanguage): boolean {
 const PANEL_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re']);
 const PANEL_OR_POOLED_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re', 'pooled']);
 const ADV_TS_ESTIMATORS = new Set(['unit_root', 'adf', 'kpss', 'pp', 'cointegration', 'johansen', 'var', 'garch']);
+const LIMITED_COUNT_ESTIMATORS = new Set(['logit', 'probit', 'ordered', 'tobit', 'poisson', 'negbin', 'heckman']);
 
 function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; timeId: string } {
   const panelId = typeof spec.options.panelId === 'string' && spec.options.panelId.trim()
@@ -419,10 +420,22 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
   const seriesVars = Array.isArray(input.spec.options.seriesVars)
     ? input.spec.options.seriesVars.map(v => String(v).trim()).filter(Boolean)
     : [];
+  const heckmanVars = estimatorKey === 'heckman'
+    ? [
+        typeof input.spec.options.selection === 'string' ? input.spec.options.selection.trim() : '',
+        ...(Array.isArray(input.spec.options.outcomeCovariates)
+          ? input.spec.options.outcomeCovariates.map(v => String(v).trim())
+          : []),
+        ...(Array.isArray(input.spec.options.exclusions)
+          ? input.spec.options.exclusions.map(v => String(v).trim())
+          : []),
+      ].filter(Boolean)
+    : [];
   const requiredVariables = [
     input.spec.outcome,
     ...input.spec.predictors,
     ...(ADV_TS_ESTIMATORS.has(estimatorKey) ? seriesVars : []),
+    ...heckmanVars,
     ...(PANEL_ESTIMATORS.has(estimatorKey) ? [panelId, timeId] : []),
     ...((estimatorKey === 'arima' || ADV_TS_ESTIMATORS.has(estimatorKey)) && timeId ? [timeId] : []),
   ].filter(Boolean);
@@ -467,7 +480,14 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     });
   }
 
-  if (estimatorKey === 'ols' || estimatorKey === 'quantile' || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey) || estimatorKey === 'arima' || ADV_TS_ESTIMATORS.has(estimatorKey)) {
+  if (
+    estimatorKey === 'ols'
+    || estimatorKey === 'quantile'
+    || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey)
+    || estimatorKey === 'arima'
+    || ADV_TS_ESTIMATORS.has(estimatorKey)
+    || LIMITED_COUNT_ESTIMATORS.has(estimatorKey)
+  ) {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
       label: 'Consistent complete-case sample',
@@ -710,6 +730,47 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
         detail: noRescale
           ? 'Passes rescale=False so parameter scale matches R rugarch and Stata arch.'
           : 'Add rescale=False to arch_model(...) so Python does not silently rescale the series.',
+      });
+    }
+  }
+
+  if (estimatorKey === 'tobit') {
+    const rawCutoff = input.spec.options.cutoff;
+    const expectedCutoff = typeof rawCutoff === 'number' && Number.isFinite(rawCutoff) ? rawCutoff : 0;
+    const cutoffStr = escapeRegExp(String(expectedCutoff));
+    const cutoffPattern = input.language === 'r'
+      ? new RegExp(`\\bleft\\s*=\\s*${cutoffStr}\\b`, 'i')
+      : input.language === 'python'
+        ? new RegExp(`\\bcutoff\\s*=\\s*${cutoffStr}\\b`, 'i')
+        : new RegExp(`\\bll\\s*\\(\\s*${cutoffStr}\\s*\\)`, 'i');
+    const cutoffPassed = cutoffPattern.test(executable);
+    checks.push({
+      label: 'Tobit censoring cutoff',
+      passed: cutoffPassed,
+      detail: cutoffPassed
+        ? `Left-censoring cutoff is set to ${expectedCutoff}.`
+        : `Expected left-censoring cutoff ${expectedCutoff} was not detected.`,
+    });
+  }
+
+  if (estimatorKey === 'ordered') {
+    if (input.language === 'r') {
+      const orderedFactorPassed = /\bordered\s*\(/i.test(executable);
+      checks.push({
+        label: 'Ordered response factor levels',
+        passed: orderedFactorPassed,
+        detail: orderedFactorPassed
+          ? 'Preserves ordered factor levels for cumulative logit estimation.'
+          : 'Encode the outcome with ordered(...) so category cutpoints follow low-to-high rank order.',
+      });
+    } else if (input.language === 'python') {
+      const noConstInOrdered = !/\bOrderedModel\s*\([^,\n]+,\s*X\b/i.test(executable);
+      checks.push({
+        label: 'Python OrderedModel no-constant check',
+        passed: noConstInOrdered,
+        detail: noConstInOrdered
+          ? 'OrderedModel omits a separate intercept column since thresholds absorb the baseline.'
+          : 'Do not pass a constant-augmented X matrix into statsmodels OrderedModel.',
       });
     }
   }
