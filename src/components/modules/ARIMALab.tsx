@@ -473,8 +473,12 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
               xVariables: [],
               filePath: dataset?.name,
               options: {
-                orders: [p, d, q],
-                horizon,
+                orders: [
+                  Number.isFinite(p) ? Math.max(0, Math.trunc(p)) : 0,
+                  Number.isFinite(d) ? Math.max(0, Math.trunc(d)) : 0,
+                  Number.isFinite(q) ? Math.max(0, Math.trunc(q)) : 0,
+                ],
+                horizon: Number.isFinite(horizon) ? Math.max(0, Math.trunc(horizon)) : 12,
               },
             }}
           />
@@ -511,15 +515,15 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
               <div className="grid grid-cols-3 gap-2">
                  <div className="space-y-1">
                    <label className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">p (AR)</label>
-                   <input type="number" value={isNaN(p) ? "" : p} onChange={(e) => { const val = parseInt(e.target.value); setP(isNaN(val) ? 0 : val); }} className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
+                   <input type="number" min={0} max={5} step={1} value={isNaN(p) ? "" : p} onChange={(e) => { const val = parseInt(e.target.value, 10); setP(isNaN(val) ? 0 : Math.max(0, Math.min(5, val))); }} className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
                  </div>
                  <div className="space-y-1">
                    <label className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">d (Diff)</label>
-                   <input type="number" value={isNaN(d) ? "" : d} onChange={(e) => { const val = parseInt(e.target.value); setD(isNaN(val) ? 0 : val); }} className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
+                   <input type="number" min={0} max={2} step={1} value={isNaN(d) ? "" : d} onChange={(e) => { const val = parseInt(e.target.value, 10); setD(isNaN(val) ? 0 : Math.max(0, Math.min(2, val))); }} className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
                  </div>
                  <div className="space-y-1">
                    <label className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">q (MA)</label>
-                   <input type="number" value={isNaN(q) ? "" : q} onChange={(e) => { const val = parseInt(e.target.value); setQ(isNaN(val) ? 0 : val); }} className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
+                   <input type="number" min={0} max={5} step={1} value={isNaN(q) ? "" : q} onChange={(e) => { const val = parseInt(e.target.value, 10); setQ(isNaN(val) ? 0 : Math.max(0, Math.min(5, val))); }} className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
                  </div>
               </div>
             </div>
@@ -564,7 +568,7 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
 
             <div className="pt-6 border-t border-slate-100">
               <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-4 font-mono">Forecast Horizon</h3>
-              <input type="number" value={isNaN(horizon) ? "" : horizon} onChange={(e) => { const val = parseInt(e.target.value); setHorizon(isNaN(val) ? 1 : val); }} className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
+              <input type="number" min={1} max={100} step={1} value={isNaN(horizon) ? "" : horizon} onChange={(e) => { const val = parseInt(e.target.value, 10); setHorizon(isNaN(val) ? 1 : Math.max(1, Math.min(100, val))); }} className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded font-mono" />
               <p className="mt-2 text-[10px] text-slate-400 italic font-serif">Periods into the future to project from last observed data point.</p>
             </div>
           </div>
@@ -779,8 +783,12 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
                      xVariables: [],
                      filePath: dataset?.name,
                      options: {
-                       orders: [p, d, q],
-                       horizon,
+                       orders: [
+                         Number.isFinite(p) ? Math.max(0, Math.trunc(p)) : 0,
+                         Number.isFinite(d) ? Math.max(0, Math.trunc(d)) : 0,
+                         Number.isFinite(q) ? Math.max(0, Math.trunc(q)) : 0,
+                       ],
+                       horizon: Number.isFinite(horizon) ? Math.max(0, Math.trunc(horizon)) : 12,
                      },
                    }}
                  />
