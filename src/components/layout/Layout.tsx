@@ -206,7 +206,7 @@ export default function Layout({ children, activeTab, onTabChange, aiPanel, onCl
     {
       group: "Scholar Desk",
       items: [
-        { id: NAV_TABS.DASHBOARD, label: '🏠 Dashboard', icon: History },
+        { id: NAV_TABS.DASHBOARD, label: 'Dashboard', icon: History },
         { id: NAV_TABS.PROFESSOR_DESK, label: 'Professor Desk', icon: GraduationCap },
         { id: NAV_TABS.LAB_PARTNER, label: 'Lab Partner', icon: MessageCircle },
         { id: NAV_TABS.STATS_INTERPRETER, label: 'R & SPSS Interpreter', icon: BarChart3 },
@@ -217,28 +217,28 @@ export default function Layout({ children, activeTab, onTabChange, aiPanel, onCl
       items: [
         { id: NAV_TABS.DATA_UPLOAD, label: 'Data Upload', icon: Upload },
         { id: NAV_TABS.VARIABLE_VIEW, label: 'Variable View (SPSS)', icon: Tags },
+        { id: NAV_TABS.DATA, label: 'Data & Exploratory Analysis', icon: Database },
         { id: NAV_TABS.DESCRIPTIVE_STATS, label: 'Descriptive Statistics Lab', icon: BarChart3 },
         { id: NAV_TABS.TEMPLATES, label: 'Research Design', icon: History },
-        { id: NAV_TABS.DATA, label: 'Data & Exploratory Analysis', icon: Database },
+        { id: NAV_TABS.POWER_ANALYSIS, label: 'Power Analysis', icon: Sliders },
       ]
     },
     {
       group: "Analyze",
       items: [
-        { id: NAV_TABS.OLS, label: 'Linear Models (OLS)', icon: BarChart3 },
-        { id: NAV_TABS.REGULARIZATION, label: 'Regularization (LASSO/Ridge)', icon: Sliders },
+        { id: NAV_TABS.STAT_TESTS, label: 'Statistical Tests', icon: FlaskConical },
+        { id: NAV_TABS.OLS, label: 'Linear Models (OLS & Quantile)', icon: BarChart3 },
+        { id: NAV_TABS.LIMITED, label: 'Probability Models (Logit)', icon: Binary },
+        { id: NAV_TABS.GLM, label: 'GLM (Count Models)', icon: BarChart3 },
         { id: NAV_TABS.FE, label: 'Panel Data (FE/RE)', icon: Layers },
         { id: NAV_TABS.ARIMA, label: 'Forecasting (ARIMA)', icon: TrendingUp },
-        { id: NAV_TABS.CAUSAL, label: 'Causal Inference', icon: BrainCircuit },
-        { id: NAV_TABS.LIMITED, label: 'Probability Models (Logit)', icon: Binary },
-        { id: NAV_TABS.HECKMAN, label: 'Heckman Selection Model', icon: Sliders },
-        { id: NAV_TABS.STAT_TESTS, label: 'Statistical Tests', icon: FlaskConical },
-        { id: NAV_TABS.GLM, label: 'GLM', icon: BarChart3 },
         { id: NAV_TABS.ADV_TIMESERIES, label: 'Advanced Time Series', icon: TrendingUp },
-        { id: NAV_TABS.FACTOR, label: 'Factor Analysis', icon: Layers },
-        { id: NAV_TABS.SURVIVAL, label: 'Survival Analysis', icon: Activity },
+        { id: NAV_TABS.CAUSAL, label: 'Causal Inference', icon: BrainCircuit },
         { id: NAV_TABS.TREATMENT, label: 'Treatment Effects', icon: Pipette },
-        { id: NAV_TABS.POWER_ANALYSIS, label: 'Power Analysis', icon: Sliders },
+        { id: NAV_TABS.HECKMAN, label: 'Heckman Selection Model', icon: Sliders },
+        { id: NAV_TABS.REGULARIZATION, label: 'Regularization (LASSO/Ridge)', icon: Sliders },
+        { id: NAV_TABS.SURVIVAL, label: 'Survival Analysis', icon: Activity },
+        { id: NAV_TABS.FACTOR, label: 'Factor Analysis', icon: Layers },
       ]
     },
     {
@@ -251,9 +251,9 @@ export default function Layout({ children, activeTab, onTabChange, aiPanel, onCl
     {
       group: "Synthesis",
       items: [
-        { id: NAV_TABS.EXPORTS, label: 'Manuscript Builder', icon: FileText },
         { id: NAV_TABS.BATCH_PROCESSING, label: 'Batch Processing', icon: Layers },
         { id: NAV_TABS.SESSION_REPORT, label: 'Session Report', icon: FileText },
+        { id: NAV_TABS.EXPORTS, label: 'Manuscript Builder', icon: FileText },
       ]
     },
     {
