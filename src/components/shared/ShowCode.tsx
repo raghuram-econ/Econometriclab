@@ -92,46 +92,48 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   const orders = options.orders || [1, 1, 1];
   const cutoff = options.cutoff ?? 0;
 
-  // Helper to escape and highlight keywords with custom Tailwind classes
+  // Single-pass tokenizer so HTML attributes never collide with #, quotes, or keywords
   const highlightCode = (code: string, language: 'stata' | 'r' | 'python') => {
-    let escaped = code
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+    const tokenRegex = language === 'stata'
+      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in)\b/gm
+      : language === 'r'
+        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length)\b/g
+        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time)\b/g;
 
-    if (language === 'stata') {
-      // Command names
-      const cmds = /\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort)\b/g;
-      escaped = escaped.replace(cmds, '<span class="text-[#60a5fa] font-semibold">$1</span>');
-      // Options and sub-parameters
-      const opts = /\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in)\b/g;
-      escaped = escaped.replace(opts, '<span class="text-[#c084fc]">$1</span>');
-      // Comments
-      escaped = escaped.replace(/^(\s*\*.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
-    } else if (language === 'r') {
-      // R commands/functions
-      const cmds = /\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length)\b/g;
-      escaped = escaped.replace(cmds, '<span class="text-[#c084fc] font-semibold">$1</span>');
-      // Comments
-      escaped = escaped.replace(/(#.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
-      // Strings
-      escaped = escaped.replace(/("[^"]*")/g, '<span class="text-[#fde047]">$1</span>');
-      escaped = escaped.replace(/('[^']*')/g, '<span class="text-[#fde047]">$1</span>');
-    } else if (language === 'python') {
-      // Python imports & flow keywords
-      const keywords = /\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b/g;
-      escaped = escaped.replace(keywords, '<span class="text-[#34d399] font-semibold">$1</span>');
-      // Classes & stats models calls
-      const funcs = /\b(add_constant|OLS|QuantReg|Logit|Probit|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time)\b/g;
-      escaped = escaped.replace(funcs, '<span class="text-[#38bdf8] font-semibold">$1</span>');
-      // Comments
-      escaped = escaped.replace(/(#.*)$/gm, '<span class="text-stone-500 italic">$1</span>');
-      // Strings
-      escaped = escaped.replace(/("[^"]*")/g, '<span class="text-[#fde047]">$1</span>');
-      escaped = escaped.replace(/('[^']*')/g, '<span class="text-[#fde047]">$1</span>');
+    const nodes: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let key = 0;
+
+    for (const match of code.matchAll(tokenRegex)) {
+      const start = match.index ?? 0;
+      if (start > lastIndex) {
+        nodes.push(code.slice(lastIndex, start));
+      }
+      const token = match[0];
+      let className = '';
+      if (match[1]) {
+        className = 'text-stone-500 italic';
+      } else if (match[2]) {
+        className = 'text-[#fde047]';
+      } else if (match[3]) {
+        className = language === 'stata'
+          ? 'text-[#60a5fa] font-semibold'
+          : language === 'r'
+            ? 'text-[#c084fc] font-semibold'
+            : 'text-[#34d399] font-semibold';
+      } else if (match[4]) {
+        className = language === 'stata'
+          ? 'text-[#c084fc]'
+          : 'text-[#38bdf8] font-semibold';
+      }
+      nodes.push(<span key={key++} className={className}>{token}</span>);
+      lastIndex = start + token.length;
+    }
+    if (lastIndex < code.length) {
+      nodes.push(code.slice(lastIndex));
     }
 
-    return <code className="block leading-relaxed" dangerouslySetInnerHTML={{ __html: escaped }} />;
+    return <code className="block leading-relaxed whitespace-pre">{nodes}</code>;
   };
 
   const getStataCode = (): string => {
