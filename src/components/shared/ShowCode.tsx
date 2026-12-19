@@ -776,7 +776,13 @@ print(results.summary())`;
       || modelType === 'two_way_anova'
       || modelType === 'chi_square'
     ) {
-      return generateStatModuleReplicationCode(analysisSpec, activeTab);
+      try {
+        return generateStatModuleReplicationCode(analysisSpec, activeTab);
+      } catch (err) {
+        const prefix = activeTab === 'stata' ? '* ' : '# ';
+        const message = err instanceof Error ? err.message : 'Incomplete model specification.';
+        return `${prefix}${message}`;
+      }
     }
     let raw: string;
     switch (activeTab) {

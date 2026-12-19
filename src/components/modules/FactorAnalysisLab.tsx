@@ -408,15 +408,21 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
                   </p>
                 </div>
               </div>
-              <ShowCode
-                parameters={{
-                  modelType: 'pca',
-                  yVariable: selectedVars[0] || '',
-                  xVariables: selectedVars.slice(1),
-                  filePath: activeDataset?.name,
-                  options: { variables: selectedVars },
-                }}
-              />
+              {selectedVars.length >= 2 ? (
+                <ShowCode
+                  parameters={{
+                    modelType: 'pca',
+                    yVariable: selectedVars[0] || '',
+                    xVariables: selectedVars.slice(1),
+                    filePath: activeDataset?.name,
+                    options: { variables: selectedVars },
+                  }}
+                />
+              ) : (
+                <div className="bg-stone-50 border border-dashed border-stone-200 rounded-xl p-4 text-xs text-stone-500">
+                  Select at least 2 numeric variables (3+ to run PCA) to generate R, Python, and Stata replication code.
+                </div>
+              )}
             </div>
           )}
 
