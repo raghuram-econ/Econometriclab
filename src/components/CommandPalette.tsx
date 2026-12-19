@@ -88,9 +88,11 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
 
       if (e.key === 'ArrowDown') {
         e.preventDefault();
+        if (filteredItems.length === 0) return;
         setSelectedIndex(prev => (prev + 1) % filteredItems.length);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        if (filteredItems.length === 0) return;
         setSelectedIndex(prev => (prev - 1 + filteredItems.length) % filteredItems.length);
       } else if (e.key === 'Enter') {
         e.preventDefault();
@@ -128,7 +130,10 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
       onClick={onClose}
     >
       <div 
-        className="max-w-xl w-full bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden mt-16 sm:mt-24 h-fit max-h-[80vh] flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command Palette"
+        className="max-w-xl w-full bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden mt-4 sm:mt-24 h-fit max-h-[85vh] supports-[max-height:85dvh]:max-h-[85dvh] flex flex-col"
         onClick={e => e.stopPropagation()}
       >
         {/* Search Input Area */}
@@ -147,7 +152,8 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
           />
           <button 
             onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all shrink-0"
+            aria-label="Close Command Palette"
+            className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -156,7 +162,8 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
         {/* Results list */}
         <div 
           ref={listRef}
-          className="flex-1 overflow-y-auto p-2 max-h-[45vh] divide-y divide-slate-50 custom-scrollbar"
+          role="listbox"
+          className="flex-1 overflow-y-auto p-2 max-h-[55vh] sm:max-h-[45vh] divide-y divide-slate-50 custom-scrollbar"
         >
           {filteredItems.length > 0 ? (
             filteredItems.map((item, index) => {
@@ -164,6 +171,9 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
               return (
                 <div 
                   key={item.id}
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
                   onClick={() => {
                     onNavigate(item.id);
                     onClose();
@@ -213,14 +223,14 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
 
         {/* Footer info bar */}
         <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[10px] font-mono text-slate-400 select-none">
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2">
             <span>↑↓ to navigate</span>
             <span>•</span>
             <span>Enter to select</span>
             <span>•</span>
             <span>Esc to close</span>
           </div>
-          <span className="font-bold text-slate-500">
+          <span className="font-bold text-slate-500 ml-auto">
             {filteredItems.length} {filteredItems.length === 1 ? 'item' : 'items'}
           </span>
         </div>

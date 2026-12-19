@@ -521,7 +521,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
                 setIndependentVars([]);
                 addToast('info', 'Selections Cleared', 'All variable selections have been cleared.');
               }}
-              className="px-4 py-2 bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 rounded-xl text-xs font-bold font-mono tracking-wider transition-colors border border-slate-200 cursor-pointer"
+              className="px-4 py-2 min-h-[40px] bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 rounded-xl text-xs font-bold font-mono tracking-wider transition-colors border border-slate-200 cursor-pointer"
             >
               Clear All Selections
             </button>
@@ -531,7 +531,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
             <div className="lg:col-span-8 flex flex-col gap-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Dependent Variable Selector */}
-                <div className="p-8 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-4 hover:border-indigo-200 transition-all relative">
+                <div className="p-4 sm:p-6 lg:p-8 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-4 hover:border-indigo-200 transition-all relative">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-1.5">
                       <label className="text-[10px] font-bold text-slate-400 tracking-[0.2em] uppercase block font-mono">Dependent (Y)</label>
@@ -563,7 +563,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
                 </div>
 
                 {/* Independent Variable Grid */}
-                <div className="p-8 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-4 hover:border-indigo-200 transition-all relative">
+                <div className="p-4 sm:p-6 lg:p-8 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-4 hover:border-indigo-200 transition-all relative">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-1.5">
                       <label className="text-[10px] font-bold text-slate-400 tracking-[0.2em] uppercase block font-mono">Exogenous Regressors (X)</label>
@@ -604,7 +604,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
               </div>
 
               {/* Adjustments & Logic Row */}
-              <div className="p-8 bg-slate-950 rounded-3xl text-white shadow-2xl relative overflow-hidden group">
+              <div className="p-4 sm:p-6 lg:p-8 bg-slate-950 rounded-3xl text-white shadow-2xl relative overflow-hidden group">
                  <div className="absolute top-0 right-0 p-8 opacity-5">
                     <ShieldCheck className="w-32 h-32" />
                  </div>
@@ -903,7 +903,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
 
             {/* Specification Visualizer Side Panel */}
             <div className="lg:col-span-4 flex flex-col gap-6">
-               <div className="card-premium p-8 bg-white border-slate-200 shadow-sm h-full flex flex-col justify-between">
+               <div className="card-premium p-4 sm:p-6 lg:p-8 bg-white border-slate-200 shadow-sm h-full flex flex-col justify-between">
                   <div>
                     <h4 className="text-[10px] font-bold text-slate-400 tracking-[0.2em] uppercase font-mono mb-6">Theoretical Matrix</h4>
                     <div className="font-mono text-xs text-slate-800 space-y-4 leading-relaxed">
@@ -1011,7 +1011,7 @@ export default function OLSLab({ dataset: globalDataset, onRunComplete, isLoadin
           
           <div className="p-5 bg-indigo-50 border border-indigo-100 rounded-2xl flex flex-col gap-1.5 shadow-sm">
             <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest font-mono">Estimated Model Formula</span>
-            <span className="text-sm font-bold text-indigo-900 font-mono">
+            <span className="text-sm font-bold text-indigo-900 font-mono break-words">
               {dependentVar} ~ {independentVars.join(' + ')}
             </span>
           </div>

@@ -460,7 +460,7 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
           onDrop={handleDrop}
           onClick={onButtonClick}
           className={cn(
-            "relative flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all duration-300 min-h-[220px]",
+            "relative flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-6 sm:p-10 text-center cursor-pointer transition-all duration-300 min-h-[220px]",
             dragActive 
               ? "border-blue-500 bg-blue-50/50 scale-[1.01]" 
               : "border-slate-200 bg-slate-50/50 hover:bg-slate-100/40 hover:border-blue-400"
@@ -559,12 +559,12 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
             ) : (
               /* Live Data Preview */
               <div className="card-premium bg-white border border-slate-200 shadow-sm overflow-hidden rounded-3xl">
-                <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Table className="w-4 h-4 text-slate-500" />
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/50 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Table className="w-4 h-4 text-slate-500 shrink-0" />
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-700 font-mono">Structured Data Sample (First 10 Rows)</span>
                   </div>
-                  <div className="text-[10px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-mono font-bold">
+                  <div className="text-[10px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-mono font-bold shrink-0">
                     {rows.length} Obs × {headers.length} Vars
                   </div>
                 </div>
@@ -642,22 +642,22 @@ export default function DataUploadLab({ onDataLoaded }: DataUploadLabProps) {
                       </span>
                     </div>
                     
-                    <div className="grid grid-cols-4 gap-1 text-[10px] font-mono text-slate-500">
-                      <div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono text-slate-500">
+                      <div className="min-w-0">
                         <div className="text-slate-400 text-[8px] uppercase">Mean</div>
-                        <div className="text-slate-700 font-bold">{stat.mean}</div>
+                        <div className="text-slate-700 font-bold truncate" title={stat.mean}>{stat.mean}</div>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-slate-400 text-[8px] uppercase">Min</div>
-                        <div className="text-slate-700 font-bold">{stat.min}</div>
+                        <div className="text-slate-700 font-bold truncate" title={stat.min}>{stat.min}</div>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-slate-400 text-[8px] uppercase">Max</div>
-                        <div className="text-slate-700 font-bold">{stat.max}</div>
+                        <div className="text-slate-700 font-bold truncate" title={stat.max}>{stat.max}</div>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-slate-400 text-[8px] uppercase">Nulls</div>
-                        <div className={cn("font-bold", stat.missingCount > 0 ? "text-amber-600" : "text-slate-700")}>
+                        <div className={cn("font-bold truncate", stat.missingCount > 0 ? "text-amber-600" : "text-slate-700")}>
                           {stat.missingCount}
                         </div>
                       </div>
