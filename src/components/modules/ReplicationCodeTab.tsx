@@ -10,6 +10,7 @@ import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen
 import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
 import { generateLimitedCountReplicationCode } from '../../lib/replication/limitedCountCodegen';
 import { generateCausalReplicationCode } from '../../lib/replication/causalCodegen';
+import { generateStatModuleReplicationCode } from '../../lib/replication/statModulesCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -34,7 +35,7 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
   const parseSpecification = (item: ModelHistoryItem) => {
     let yVar = 'y';
     let xVars: string[] = [];
-    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'matching' | 'limited' | 'poisson' | 'negbin' | 'heckman' = 'ols';
+    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'matching' | 'ridge' | 'lasso' | 'elasticnet' | 'kaplan_meier' | 'survival_cox' | 'pca' | 'jarque_bera' | 'durbin_watson' | 'ramsey_reset' | 'anova' | 'two_way_anova' | 'chi_square' | 'limited' | 'poisson' | 'negbin' | 'heckman' = 'ols';
     let options: any = {};
 
     const spec = item.specification || '';
@@ -271,6 +272,72 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
       options.testType = rawType === 'kpss' ? 'kpss' : rawType === 'phillips' ? 'pp' : 'adf';
       options.lags = typeof item.results?.lags === 'number' ? item.results.lags : 1;
       options.trend = item.results?.trend || 'constant';
+    } else if (moduleLower === 'stat-tests') {
+      const res = item.results || {};
+      const rawType = String(res.testType || '').toLowerCase();
+      if (rawType === 'normality' || /jarque/i.test(spec)) {
+        modelType = 'jarque_bera';
+        yVar = String(res.selectedVar || res.variable || 'y').trim();
+        xVars = [];
+      } else if (rawType === 'autocorrelation' || /durbin/i.test(spec)) {
+        modelType = 'durbin_watson';
+        yVar = String(res.selectedVar || res.variable || 'y').trim();
+        xVars = res.selectedVarX ? [String(res.selectedVarX)] : [];
+      } else if (rawType === 'specification' || /reset/i.test(spec)) {
+        modelType = 'ramsey_reset';
+        yVar = String(res.selectedVar || res.variable || 'y').trim();
+        xVars = res.selectedVarX ? [String(res.selectedVarX)] : ['x'];
+      } else if (/two-way anova/i.test(spec) || res.factorA) {
+        modelType = 'two_way_anova';
+        yVar = String(res.outcome || spec.split(/\s+by\s+/i)[0] || 'y').trim();
+        options.factorA = String(res.factorA || 'factor_a').trim();
+        options.factorB = String(res.factorB || 'factor_b').trim();
+        xVars = [options.factorA, options.factorB];
+      } else if (/one-way anova/i.test(spec) || res.factor) {
+        modelType = 'anova';
+        yVar = String(res.outcome || spec.split(/\s+by\s+/i)[0] || 'y').trim();
+        options.factor = String(res.factor || 'group').trim();
+        xVars = [options.factor];
+      } else if (/chi-square/i.test(spec) || res.rowVariable) {
+        modelType = 'chi_square';
+        options.rowVariable = String(res.rowVariable || 'row_var').trim();
+        options.columnVariable = String(res.columnVariable || 'col_var').trim();
+        yVar = options.rowVariable;
+        xVars = [options.columnVariable];
+      } else {
+        options.unsupportedModuleType = `stat-test: ${rawType || spec}`;
+      }
+    } else if (moduleLower === 'regularization') {
+      const res = item.results || {};
+      const m = String(res.method || spec || '').toLowerCase();
+      modelType = m.includes('elastic') ? 'elasticnet' : m.includes('lasso') ? 'lasso' : 'ridge';
+      yVar = String(res.depVar || 'y').trim();
+      xVars = Array.isArray(res.indepVars) ? res.indepVars.map(String) : [];
+      options.lambda = typeof res.lambda === 'number' ? res.lambda : 0.1;
+      options.alpha = typeof res.alpha === 'number' ? res.alpha : (modelType === 'ridge' ? 0 : modelType === 'lasso' ? 1 : 0.5);
+    } else if (moduleLower === 'survival' || moduleLower === 'survival-analysis') {
+      const res = item.results || {};
+      if (res.type === 'single' || res.type === 'grouped' || /kaplan/i.test(spec)) {
+        modelType = 'kaplan_meier';
+        options.timeVar = String(res.timeVar || 'time').trim();
+        options.eventVar = String(res.eventVar || 'event').trim();
+        if (res.groupVar && res.groupVar !== 'None') options.groupVar = String(res.groupVar);
+        yVar = options.timeVar;
+        xVars = [options.eventVar];
+      } else {
+        modelType = 'survival_cox';
+        options.timeVar = String(res.timeVar || 'time').trim();
+        options.eventVar = String(res.eventVar || 'event').trim();
+        options.covariates = Array.isArray(res.covariates) ? res.covariates.map(String) : [];
+        yVar = options.timeVar;
+        xVars = [options.eventVar, ...options.covariates];
+      }
+    } else if (moduleLower === 'factor' || moduleLower === 'factor-analysis' || moduleLower === 'pca') {
+      modelType = 'pca';
+      const vars = Array.isArray(item.results?.variables) ? item.results.variables.map(String) : [];
+      options.variables = vars;
+      yVar = vars[0] || 'x1';
+      xVars = vars.slice(1);
     } else if (moduleLower === 'causal') {
       modelType = 'causal';
       const res = item.results || {};
@@ -1122,8 +1189,22 @@ summary(ol_model)
   const isCausalCodegenModel = !options.unsupportedModuleType && (
     modelType === 'causal' || modelType === 'matching'
   );
+  const isStatModuleModel = !options.unsupportedModuleType && (
+    modelType === 'ridge'
+    || modelType === 'lasso'
+    || modelType === 'elasticnet'
+    || modelType === 'kaplan_meier'
+    || modelType === 'survival_cox'
+    || modelType === 'pca'
+    || modelType === 'jarque_bera'
+    || modelType === 'durbin_watson'
+    || modelType === 'ramsey_reset'
+    || modelType === 'anova'
+    || modelType === 'two_way_anova'
+    || modelType === 'chi_square'
+  );
   const auditLanguage = lang;
-  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel && !isLimitedCountModel && !isCausalCodegenModel
+  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel && !isLimitedCountModel && !isCausalCodegenModel && !isStatModuleModel
     ? getPythonReplicationCode()
     : null;
   const unsupportedTarget = options.unsupportedModuleType || pythonResult?.unsupportedTarget;
@@ -1142,11 +1223,13 @@ summary(ol_model)
               ? generateLimitedCountReplicationCode(analysisSpec, auditLanguage)
               : isCausalCodegenModel
                 ? generateCausalReplicationCode(analysisSpec, auditLanguage)
-                : lang === 'stata'
-                  ? getStataReplicationCode()
-                  : lang === 'r'
-                    ? getRReplicationCode()
-                    : pythonResult!.code;
+                : isStatModuleModel
+                  ? generateStatModuleReplicationCode(analysisSpec, auditLanguage)
+                  : lang === 'stata'
+                    ? getStataReplicationCode()
+                    : lang === 'r'
+                      ? getRReplicationCode()
+                      : pythonResult!.code;
   const filename = lang === 'stata'
     ? 'replicate_analysis.do'
     : lang === 'r'

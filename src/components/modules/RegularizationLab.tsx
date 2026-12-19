@@ -9,8 +9,7 @@ import {
   PenalizedResult 
 } from '../../lib/econometrics/penalized';
 import ChartsPanel from '../shared/ChartsPanel';
-import CodeExportPanel from '../shared/CodeExportPanel';
-import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import ShowCode from '../shared/ShowCode';
 import { 
   Play, 
   FileText, 
@@ -38,7 +37,11 @@ import {
   ReferenceLine
 } from 'recharts';
 
-export default function RegularizationLab() {
+interface RegularizationLabProps {
+  onRunComplete?: (results: any, spec: string) => void;
+}
+
+export default function RegularizationLab({ onRunComplete }: RegularizationLabProps) {
   const { currentDataset, setCurrentDataset, addToast } = useStore();
 
   // Selected state
@@ -58,16 +61,8 @@ export default function RegularizationLab() {
   const [optimalLambda, setOptimalLambda] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState<boolean>(false);
   const [coefficientPath, setCoefficientPath] = useState<any[] | null>(null);
-  const regularizationFile = currentDataset?.name?.toLowerCase().endsWith('.csv') ? currentDataset.name : 'dataset.csv';
   const regularizationLambda = estimationResults?.lambda ?? lambdaVal;
   const regularizationAlpha = method === 'ridge' ? 0 : method === 'lasso' ? 1 : alphaVal;
-  const regStataRhs = indepVars.join(' ');
-  const regPyCols = indepVars.map(v => `"${v}"`).join(', ');
-  const regularizationCode = {
-    R: `# install.packages("glmnet")\nlibrary(glmnet)\ndata <- read.csv(file.choose())\nX <- as.matrix(data[c(${indepVars.map(v => `"${v}"`).join(', ')})])\ny <- data$${depVar}\nfit <- glmnet(X, y, alpha = ${regularizationAlpha}, lambda = ${regularizationLambda}, standardize = ${method !== 'ridge' ? 'TRUE' : 'FALSE'})\ncoef(fit)`,
-    Stata: `import delimited "${regularizationFile}", clear\n${method === 'lasso' ? `lasso linear ${depVar} ${regStataRhs}, selection(cv)` : `elasticnet linear ${depVar} ${regStataRhs}, alpha(${regularizationAlpha}) selection(cv)`}\n* Stata selects lambda by cross-validation; its selected value may differ from the app's lambda ${regularizationLambda}.`,
-    Python: `import pandas as pd\nfrom sklearn.linear_model import ${method === 'ridge' ? 'Ridge' : method === 'lasso' ? 'Lasso' : 'ElasticNet'}\ndf = pd.read_csv("${regularizationFile}").dropna(subset=["${depVar}", ${regPyCols}])\nX = df[[${regPyCols}]]\ny = df["${depVar}"]\nmodel = ${method === 'ridge' ? `Ridge(alpha=${regularizationLambda})` : method === 'lasso' ? `Lasso(alpha=${regularizationLambda}, max_iter=100000)` : `ElasticNet(alpha=${regularizationLambda}, l1_ratio=${alphaVal}, max_iter=100000)`}\nmodel.fit(X, y)\nprint("Intercept:", model.intercept_)\nprint(pd.Series(model.coef_, index=X.columns))`,
-  };
 
   // Variable List from dataset
   const variableNames = useMemo(() => {
@@ -122,12 +117,12 @@ export default function RegularizationLab() {
     setIsEstimating(true);
 
     try {
-      // Construct matrices
-      const validRows = (currentDataset.data || []).filter(row => {
-        const yVal = Number(row[depVar]);
-        const xVals = indepVars.map(v => Number(row[v]));
-        return !isNaN(yVal) && xVals.every(x => !isNaN(x));
-      });
+      // Construct matrices (strict finite-number check so blanks/nulls never coerce to 0)
+      const isFiniteCell = (val: any) =>
+        val !== undefined && val !== null && String(val).trim() !== '' && Number.isFinite(Number(val));
+      const validRows = (currentDataset.data || []).filter(row =>
+        row && isFiniteCell(row[depVar]) && indepVars.every(v => isFiniteCell(row[v]))
+      );
 
       if (validRows.length < indepVars.length + 2) {
         addToast('error', 'Insufficient Observations', `Found ${validRows.length} valid rows, but need at least ${indepVars.length + 2} to prevent perfect collinearity.`);
@@ -203,6 +198,10 @@ export default function RegularizationLab() {
       setEstimationResults(result);
       setOlsResults(ols);
       setCoefficientPath(path);
+      onRunComplete?.(
+        { ...result, depVar, indepVars: [...indepVars], alpha: regularizationAlpha, lambda: finalLambda },
+        `${result.method}: ${depVar} ~ ${indepVars.join(' + ')} (lambda=${finalLambda.toFixed(4)})`
+      );
       addToast('success', `${result.method} Modeled`, `Successfully completed shrinkage estimation using lambda = ${finalLambda.toFixed(4)}.`);
     } catch (err: any) {
       console.error(err);
@@ -732,7 +731,19 @@ export default function RegularizationLab() {
                   coefficients={estimationResults.coefficients}
                 />
               </div>
-              <CodeExportPanel title={`${estimationResults.method} Replication Code`} code={regularizationCode} spec={createCanonicalAnalysisSpec({ module: 'regularization', family: method, outcome: depVar, predictors: indepVars, datasetPath: regularizationFile, options: { lambda: regularizationLambda, alpha: regularizationAlpha, crossValidated: isAutoLambda } })} />
+              <ShowCode
+                parameters={{
+                  modelType: method,
+                  yVariable: depVar,
+                  xVariables: indepVars,
+                  filePath: currentDataset?.name,
+                  options: {
+                    lambda: regularizationLambda,
+                    alpha: regularizationAlpha,
+                    crossValidated: isAutoLambda,
+                  },
+                }}
+              />
             </>
           ) : (
             /* Blank state waiting for estimation */

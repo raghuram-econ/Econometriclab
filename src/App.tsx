@@ -704,7 +704,7 @@ export default function App() {
     'arima': () => <ARIMALab dataset={currentDataset} onRunComplete={handleModelRun} isLoading={aiLoading} />,
     'causal': () => <CausalLab dataset={currentDataset} onRunComplete={(r: any) => handleModelRun(r.results, r.specification || '')} />,
     'limited': () => <LimitedDependent dataset={currentDataset} onRunComplete={(r: any) => handleModelRun(r.results, r.specification || '')} />,
-    'regularization': () => <RegularizationLab />,
+    'regularization': () => <RegularizationLab onRunComplete={(r, spec) => handleModelRun(r, spec)} />,
     'robustness': () => <RobustnessExplorer items={robustnessItems} onClear={clearRobustness} />,
     'diagnostics': () => <DiagnosticsCenter />,
     'learn': () => <ConceptRepo />,

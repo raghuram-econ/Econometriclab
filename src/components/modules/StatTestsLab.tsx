@@ -15,9 +15,7 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
-import CodeExportPanel from '../shared/CodeExportPanel';
 import ShowCode from '../shared/ShowCode';
-import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { runADFTest, runKPSSTest, runPhillipsPerronTest } from '../../lib/econometrics/arima';
 import { standaloneJarqueBera, standaloneDurbinWatson, ramseyReset } from '../../lib/econometrics/diagnostics';
 import { runUnitRoot } from '../../services/apiClient';
@@ -68,43 +66,6 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
   const [testResult, setTestResult] = useState<any | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [researchGrade, setResearchGrade] = useState<boolean>(false);
-  const cleanDatasetName = activeDataset?.name?.replace(/^Uploaded:\s*/i, '').trim() || '';
-  const testsFile = cleanDatasetName.toLowerCase().endsWith('.csv') ? cleanDatasetName : 'dataset.csv';
-  const testCode = {
-    R: testType === 'normality'
-      ? `# install.packages("tseries")\nlibrary(tseries)\ndata <- read.csv(file.choose())\njarque.bera.test(data$${selectedVar})`
-      : testType === 'stationarity'
-      ? `# install.packages("urca")\nlibrary(urca)\ndata <- read.csv(file.choose())\ntest <- ur.df(data$${selectedVar}, type = "drift", lags = ${researchGrade ? 1 : lagLength})\nsummary(test)`
-      : testType === 'kpss'
-      ? `# install.packages("tseries")\nlibrary(tseries)\ndata <- read.csv(file.choose())\nkpss.test(data$${selectedVar}, null = "Level")`
-      : testType === 'phillips'
-      ? `# install.packages("tseries")\nlibrary(tseries)\ndata <- read.csv(file.choose())\npp.test(data$${selectedVar})`
-      : testType === 'autocorrelation'
-      ? `# install.packages("lmtest")\nlibrary(lmtest)\ndata <- read.csv(file.choose())\nmodel <- lm(${selectedVar} ~ ${selectedVarX}, data = data)\ndwtest(model)`
-      : `# install.packages("lmtest")\nlibrary(lmtest)\ndata <- read.csv(file.choose())\nmodel <- lm(${selectedVar} ~ ${selectedVarX}, data = data)\nresettest(model, power = 2:3, type = "fitted")`,
-    Stata: testType === 'normality'
-      ? `import delimited "${testsFile}", clear\n* Stata's sktest is the related skewness/kurtosis normality test (not the identical Jarque-Bera statistic).\nsktest ${selectedVar}`
-      : testType === 'stationarity'
-      ? `import delimited "${testsFile}", clear\ndfuller ${selectedVar}, lags(${researchGrade ? 1 : lagLength})`
-      : testType === 'kpss'
-      ? `* KPSS is not a built-in Stata command. Use R tseries::kpss.test or Python statsmodels.tsa.stattools.kpss for this test.`
-      : testType === 'phillips'
-      ? `import delimited "${testsFile}", clear\npperron ${selectedVar}`
-      : testType === 'autocorrelation'
-      ? `import delimited "${testsFile}", clear\nregress ${selectedVar} ${selectedVarX}\nestat dwatson`
-      : `import delimited "${testsFile}", clear\nregress ${selectedVar} ${selectedVarX}\nestat ovtest`,
-    Python: testType === 'normality'
-      ? `import pandas as pd\nfrom scipy.stats import jarque_bera\ndf = pd.read_csv("${testsFile}")\nprint(jarque_bera(df["${selectedVar}"].dropna()))`
-      : testType === 'stationarity'
-      ? `import pandas as pd\nfrom statsmodels.tsa.stattools import adfuller\ndf = pd.read_csv("${testsFile}")\nseries = df["${selectedVar}"].dropna()\nprint(adfuller(series, maxlag=${researchGrade ? 'None' : lagLength}, regression="c", autolag=${researchGrade ? '"AIC"' : 'None'}))`
-      : testType === 'kpss'
-      ? `import pandas as pd\nfrom statsmodels.tsa.stattools import kpss\ndf = pd.read_csv("${testsFile}")\nprint(kpss(df["${selectedVar}"].dropna(), regression="c", nlags="auto"))`
-      : testType === 'phillips'
-      ? `# pip install arch\nimport pandas as pd\nfrom arch.unitroot import PhillipsPerron\ndf = pd.read_csv("${testsFile}")\nprint(PhillipsPerron(df["${selectedVar}"].dropna()))`
-      : testType === 'autocorrelation'
-      ? `import pandas as pd\nimport statsmodels.api as sm\nfrom statsmodels.stats.stattools import durbin_watson\ndf = pd.read_csv("${testsFile}").dropna(subset=["${selectedVar}", "${selectedVarX}"])\nX = sm.add_constant(df[["${selectedVarX}"]])\nfit = sm.OLS(df["${selectedVar}"], X).fit()\nprint(durbin_watson(fit.resid))`
-      : `import pandas as pd\nimport statsmodels.api as sm\nfrom statsmodels.stats.diagnostic import linear_reset\ndf = pd.read_csv("${testsFile}").dropna(subset=["${selectedVar}", "${selectedVarX}"])\nfit = sm.OLS(df["${selectedVar}"], sm.add_constant(df[["${selectedVarX}"]])).fit()\nprint(linear_reset(fit, power=3, use_f=True))`,
-  };
 
   // Automatically pick a variable when dataset is loaded
   React.useEffect(() => {
@@ -247,13 +208,16 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
             throw new Error("Please select a different independent variable (X) to estimate.");
           }
 
-          const Y_val = values;
-          const X_val = activeDataset.data
-            .map(row => parseFloat(row[selectedVarX]))
-            .filter((_, idx) => {
-              const r = activeDataset.data[idx];
-              return r && !isNaN(parseFloat(r[selectedVar])) && !isNaN(parseFloat(r[selectedVarX]));
-            });
+          const isFiniteCell = (val: any) =>
+            val !== undefined && val !== null && String(val).trim() !== '' && Number.isFinite(Number(val));
+          const pairedRows = activeDataset.data.filter(
+            row => row && isFiniteCell(row[selectedVar]) && isFiniteCell(row[selectedVarX])
+          );
+          if (pairedRows.length < 6) {
+            throw new Error("Insufficient complete (Y, X) pairs for Ramsey RESET test.");
+          }
+          const Y_val = pairedRows.map(row => Number(row[selectedVar]));
+          const X_val = pairedRows.map(row => Number(row[selectedVarX]));
 
           const reset = ramseyReset(Y_val, X_val);
 
@@ -307,7 +271,13 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
         if (onRunComplete) {
           const isUnitRootType = testType === 'stationarity' || testType === 'kpss' || testType === 'phillips';
           onRunComplete(
-            { testType, selectedVar, n: N, ...(isUnitRootType ? { lags: lagLength } : {}) },
+            {
+              testType,
+              selectedVar,
+              selectedVarX: (testType === 'specification' || testType === 'autocorrelation') ? selectedVarX : undefined,
+              n: N,
+              ...(isUnitRootType ? { lags: lagLength } : {}),
+            },
             `STAT_TEST: ${testType.toUpperCase()} on ${selectedVar}`
           );
         }
@@ -610,7 +580,18 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
                     }}
                   />
                 ) : (
-                  <CodeExportPanel title={`${testResult.type.toUpperCase()} Replication Code`} code={testCode} spec={createCanonicalAnalysisSpec({ module: 'statistical-tests', family: 'diagnostic', estimator: 'diagnostic', outcome: selectedVar, predictors: selectedVarX ? [selectedVarX] : [], datasetPath: testsFile, options: { testType, lagLength, researchGrade } })} />
+                  <ShowCode
+                    parameters={{
+                      modelType: testResult.type === 'normality'
+                        ? 'jarque_bera'
+                        : testResult.type === 'autocorrelation'
+                          ? 'durbin_watson'
+                          : 'ramsey_reset',
+                      yVariable: testResult.variable || selectedVar,
+                      xVariables: (testResult.type === 'specification' || testResult.type === 'autocorrelation') && selectedVarX ? [selectedVarX] : [],
+                      filePath: activeDataset?.name,
+                    }}
+                  />
                 )}
               </div>
             ) : (

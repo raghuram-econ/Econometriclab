@@ -209,6 +209,36 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
     python: /\b(?:jarque_bera|adfuller|kpss|PhillipsPerron|durbin_watson|linear_reset)\s*\(/i,
     stata: /^\s*(?:sktest|swilk|dfuller|pperron|regress|estat)\b/im,
   },
+  jarque_bera: {
+    r: /\bjarque\.bera\.test\s*\(/i,
+    python: /\bjarque_bera\s*\(/i,
+    stata: /^\s*sktest\s+/im,
+  },
+  durbin_watson: {
+    r: /\b(?:dwtest|sum\s*\(\s*diff)\s*\(/i,
+    python: /\bdurbin_watson\s*\(/i,
+    stata: /^\s*estat\s+dwatson\b/im,
+  },
+  ramsey_reset: {
+    r: /\bresettest\s*\(/i,
+    python: /\blinear_reset\s*\(/i,
+    stata: /^\s*estat\s+ovtest\b/im,
+  },
+  anova: {
+    r: /\baov\s*\(/i,
+    python: /\bf_oneway\s*\(/i,
+    stata: /^\s*oneway\s+/im,
+  },
+  two_way_anova: {
+    r: /\bAnova\s*\(/i,
+    python: /\banova_lm\s*\(/i,
+    stata: /^\s*anova\s+/im,
+  },
+  chi_square: {
+    r: /\bchisq\.test\s*\(/i,
+    python: /\bchi2_contingency\s*\(/i,
+    stata: /^\s*tabulate\b[^\n]*\bchi2\b/im,
+  },
 };
 
 function stripComments(code: string, language: ReplicationLanguage): string {
@@ -322,6 +352,7 @@ const PANEL_OR_POOLED_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re', 
 const ADV_TS_ESTIMATORS = new Set(['unit_root', 'adf', 'kpss', 'pp', 'cointegration', 'johansen', 'var', 'garch']);
 const LIMITED_COUNT_ESTIMATORS = new Set(['logit', 'probit', 'ordered', 'tobit', 'poisson', 'negbin', 'heckman']);
 const CAUSAL_ESTIMATORS = new Set(['iv', 'did', 'staggered_did', 'staggered', 'csdid', 'rd', 'gmm', 'synthetic_control', 'synth', 'matching']);
+const STAT_MODULE_ESTIMATORS = new Set(['ridge', 'lasso', 'elasticnet', 'kaplan_meier', 'survival_cox', 'pca', 'jarque_bera', 'durbin_watson', 'ramsey_reset', 'anova', 'two_way_anova', 'chi_square']);
 
 function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; timeId: string } {
   const panelId = typeof spec.options.panelId === 'string' && spec.options.panelId.trim()
@@ -482,12 +513,31 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
         return [];
       })()
     : [];
+  const statModuleVars = STAT_MODULE_ESTIMATORS.has(estimatorKey)
+    ? (() => {
+        const opts = input.spec.options;
+        const pick = (...keys: string[]) => keys
+          .map(k => (typeof opts[k] === 'string' ? String(opts[k]).trim() : ''))
+          .filter(v => v && v !== 'None');
+        const pickArr = (...keys: string[]) => keys
+          .flatMap(k => (Array.isArray(opts[k]) ? (opts[k] as unknown[]).map(v => String(v).trim()) : []))
+          .filter(Boolean);
+        if (estimatorKey === 'kaplan_meier') return pick('timeVar', 'eventVar', 'groupVar');
+        if (estimatorKey === 'survival_cox') return [...pick('timeVar', 'eventVar'), ...pickArr('covariates')];
+        if (estimatorKey === 'pca') return pickArr('variables');
+        if (estimatorKey === 'anova') return pick('factor', 'groupVar');
+        if (estimatorKey === 'two_way_anova') return pick('factorA', 'factorB');
+        if (estimatorKey === 'chi_square') return pick('rowVariable', 'rowVar', 'columnVariable', 'colVar');
+        return [];
+      })()
+    : [];
   const requiredVariables = [
     input.spec.outcome,
     ...input.spec.predictors,
     ...(ADV_TS_ESTIMATORS.has(estimatorKey) ? seriesVars : []),
     ...heckmanVars,
     ...causalOptionVars,
+    ...statModuleVars,
     ...(PANEL_ESTIMATORS.has(estimatorKey) ? [panelId, timeId] : []),
     ...((estimatorKey === 'arima' || ADV_TS_ESTIMATORS.has(estimatorKey)) && timeId ? [timeId] : []),
   ].filter(Boolean);
@@ -540,6 +590,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     || ADV_TS_ESTIMATORS.has(estimatorKey)
     || LIMITED_COUNT_ESTIMATORS.has(estimatorKey)
     || CAUSAL_ESTIMATORS.has(estimatorKey)
+    || STAT_MODULE_ESTIMATORS.has(estimatorKey)
   ) {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
@@ -867,6 +918,17 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
       detail: expectedCommandOk
         ? `Matches ${rdEngine === 'python' || rdEngine === 'rdrobust' ? 'rdrobust' : 'local'} ${rdDesign} RD estimator.`
         : `Expected ${rdDesign} RD command for ${rdEngine} mode was not detected.`,
+    });
+  }
+
+  if (estimatorKey === 'ridge' && input.language === 'r') {
+    const ridgeScaled = /lambda\s*=\s*[^,\n)]+\/\s*nrow\s*\(/i.test(executable);
+    checks.push({
+      label: 'R glmnet Ridge lambda scaling',
+      passed: ridgeScaled,
+      detail: ridgeScaled
+        ? 'Scales Ridge lambda by 1/nrow(...) to match the app\'s RSS + lambda*||beta||^2 convention.'
+        : 'Divide glmnet Ridge lambda by nrow(analysis_df) so it matches the app\'s unscaled RSS objective.',
     });
   }
 

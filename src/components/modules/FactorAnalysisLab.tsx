@@ -14,8 +14,7 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
-import CodeExportPanel from '../shared/CodeExportPanel';
-import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import ShowCode from '../shared/ShowCode';
 import { ResponsiveContainer, LineChart as RecLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import * as math from 'mathjs';
 
@@ -195,16 +194,14 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
         const rows = activeDataset.data;
         const N = rows.length;
 
-        // 1. Construct matrix & standardize variables
-        const dataMatrix: number[][] = selectedVars.map(v => 
-          rows.map(row => parseFloat(row[v])).filter(val => !isNaN(val))
-        );
+        // 1. Listwise complete-case filter so rows stay aligned across all variables
+        const isFiniteCell = (val: any) =>
+          val !== undefined && val !== null && String(val).trim() !== '' && Number.isFinite(Number(val));
+        const cleanRows = (rows || []).filter(row => row && selectedVars.every(v => isFiniteCell(row[v])));
+        const minLen = cleanRows.length;
+        if (minLen < 5) throw new Error("Insufficient complete numeric observations.");
 
-        // Ensure all arrays have matching sizes
-        const minLen = Math.min(...dataMatrix.map(arr => arr.length));
-        if (minLen < 5) throw new Error("Insufficient numeric observations.");
-
-        const cleanMatrix = dataMatrix.map(arr => arr.slice(0, minLen));
+        const cleanMatrix: number[][] = selectedVars.map(v => cleanRows.map(row => Number(row[v])));
 
         // Compute means and standard deviations
         const means = cleanMatrix.map(arr => arr.reduce((sum, v) => sum + v, 0) / minLen);
@@ -300,16 +297,6 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
         setIsRunning(false);
       }
     }, 600);
-  };
-
-  const pcaFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
-  const pcaVarsR = selectedVars.map(v => `"${v}"`).join(', ');
-  const pcaVarsStata = selectedVars.join(' ');
-  const pcaVarsPy = selectedVars.map(v => `"${v}"`).join(', ');
-  const pcaCode = {
-    R: `data <- read.csv(file.choose())\nX <- data[c(${pcaVarsR})]\nR <- cor(X, use = "complete.obs")\neig <- eigen(R)\nord <- order(eig$values, decreasing = TRUE)\nvalues <- eig$values[ord]\nloadings <- eig$vectors[, ord, drop = FALSE]\nprint(values)\nprint(loadings)\nprint(cumsum(values) / sum(values))`,
-    Stata: `import delimited "${pcaFile}", clear\npca ${pcaVarsStata}, correlation\nscreeplot`,
-    Python: `import pandas as pd\nimport numpy as np\ndf = pd.read_csv("${pcaFile}")\nX = df[[${pcaVarsPy}]].dropna()\nR = X.corr().to_numpy()\nvalues, vectors = np.linalg.eigh(R)\norder = np.argsort(values)[::-1]\nvalues = values[order]\nloadings = vectors[:, order]\nprint("Eigenvalues:", values)\nprint("Loadings:\\n", loadings)\nprint("Cumulative variance:", np.cumsum(values) / values.sum())`,
   };
 
   return (
@@ -421,7 +408,15 @@ export default function FactorAnalysisLab({ dataset: propDataset, onRunComplete 
                   </p>
                 </div>
               </div>
-              <CodeExportPanel title="PCA Replication Code" code={pcaCode} spec={createCanonicalAnalysisSpec({ module: 'factor-analysis', family: 'pca', outcome: selectedVars[0] || '', predictors: selectedVars.slice(1), datasetPath: pcaFile, options: { variables: selectedVars } })} />
+              <ShowCode
+                parameters={{
+                  modelType: 'pca',
+                  yVariable: selectedVars[0] || '',
+                  xVariables: selectedVars.slice(1),
+                  filePath: activeDataset?.name,
+                  options: { variables: selectedVars },
+                }}
+              />
             </div>
           )}
 

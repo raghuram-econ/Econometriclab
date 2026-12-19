@@ -9,11 +9,12 @@ import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen
 import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
 import { generateLimitedCountReplicationCode } from '../../lib/replication/limitedCountCodegen';
 import { generateCausalReplicationCode } from '../../lib/replication/causalCodegen';
+import { generateStatModuleReplicationCode } from '../../lib/replication/statModulesCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
   parameters: {
-    modelType: "ols" | "quantile" | "logit" | "probit" | "ordered" | "tobit" | "poisson" | "negbin" | "heckman" | "panel_fe" | "panel_re" | "iv" | "did" | "staggered_did" | "rd" | "gmm" | "synthetic_control" | "matching" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch" | "survival_cox";
+    modelType: "ols" | "quantile" | "logit" | "probit" | "ordered" | "tobit" | "poisson" | "negbin" | "heckman" | "panel_fe" | "panel_re" | "iv" | "did" | "staggered_did" | "rd" | "gmm" | "synthetic_control" | "matching" | "ridge" | "lasso" | "elasticnet" | "kaplan_meier" | "survival_cox" | "pca" | "jarque_bera" | "durbin_watson" | "ramsey_reset" | "anova" | "two_way_anova" | "chi_square" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch";
     yVariable: string;
     xVariables: string[];
     filePath?: string;
@@ -64,6 +65,18 @@ export interface ShowCodeProps {
       covariates?: string[];
       method?: string;
       replacement?: boolean;
+      lambda?: number;
+      alpha?: number;
+      crossValidated?: boolean;
+      timeVar?: string;
+      eventVar?: string;
+      groupVar?: string;
+      variables?: string[];
+      factor?: string;
+      factorA?: string;
+      factorB?: string;
+      rowVariable?: string;
+      columnVariable?: string;
       orders?: [number, number, number]; // [p, d, q] for ARIMA
       horizon?: number;
       includeConstant?: boolean;
@@ -97,7 +110,7 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
 
   const { modelType: inputModelType, yVariable, xVariables, filePath, options: inputOptions = {} } = parameters;
   const advTsTypes = new Set(['unit_root', 'cointegration', 'johansen', 'var', 'garch']);
-  const causalNoDefaultX = new Set(['did', 'staggered_did', 'rd', 'gmm', 'synthetic_control']);
+  const causalNoDefaultX = new Set(['did', 'staggered_did', 'rd', 'gmm', 'synthetic_control', 'kaplan_meier', 'survival_cox', 'pca', 'jarque_bera', 'durbin_watson', 'ramsey_reset', 'anova', 'two_way_anova', 'chi_square']);
   const defaultY = yVariable || (Array.isArray(inputOptions.seriesVars) && inputOptions.seriesVars[0]) || 'y';
   const defaultXVars = inputModelType === 'arima' || advTsTypes.has(inputModelType) || causalNoDefaultX.has(inputModelType)
     ? (xVariables || [])
@@ -748,6 +761,22 @@ print(results.summary())`;
       || modelType === 'matching'
     ) {
       return generateCausalReplicationCode(analysisSpec, activeTab);
+    }
+    if (
+      modelType === 'ridge'
+      || modelType === 'lasso'
+      || modelType === 'elasticnet'
+      || modelType === 'kaplan_meier'
+      || modelType === 'survival_cox'
+      || modelType === 'pca'
+      || modelType === 'jarque_bera'
+      || modelType === 'durbin_watson'
+      || modelType === 'ramsey_reset'
+      || modelType === 'anova'
+      || modelType === 'two_way_anova'
+      || modelType === 'chi_square'
+    ) {
+      return generateStatModuleReplicationCode(analysisSpec, activeTab);
     }
     let raw: string;
     switch (activeTab) {
