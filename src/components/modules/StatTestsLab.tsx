@@ -16,6 +16,7 @@ import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import CodeExportPanel from '../shared/CodeExportPanel';
+import ShowCode from '../shared/ShowCode';
 import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
 import { runADFTest, runKPSSTest, runPhillipsPerronTest } from '../../lib/econometrics/arima';
 import { standaloneJarqueBera, standaloneDurbinWatson, ramseyReset } from '../../lib/econometrics/diagnostics';
@@ -67,7 +68,8 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
   const [testResult, setTestResult] = useState<any | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [researchGrade, setResearchGrade] = useState<boolean>(false);
-  const testsFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
+  const cleanDatasetName = activeDataset?.name?.replace(/^Uploaded:\s*/i, '').trim() || '';
+  const testsFile = cleanDatasetName.toLowerCase().endsWith('.csv') ? cleanDatasetName : 'dataset.csv';
   const testCode = {
     R: testType === 'normality'
       ? `# install.packages("tseries")\nlibrary(tseries)\ndata <- read.csv(file.choose())\njarque.bera.test(data$${selectedVar})`
@@ -151,6 +153,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
           type: testType,
           variable: selectedVar,
           n: res.nobs ?? series.length,
+          lags: typeof res.lags === 'number' ? res.lags : lagLength,
           stat: res.stat,
           pValue: res.pValue,
           reject: isKpss ? reject : undefined,
@@ -162,7 +165,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
             ? (reject ? 'Reject Null (Non-Stationary)' : 'Fail to Reject Null (Stationary)')
             : (reject ? 'Reject Null (Stationary)' : 'Fail to Reject Null (Non-Stationary)'),
         });
-        if (onRunComplete) onRunComplete({ testType, selectedVar, engine: 'python' }, `STAT_TEST(python): ${testType.toUpperCase()} on ${selectedVar}`);
+        if (onRunComplete) onRunComplete({ testType, selectedVar, lags: typeof res.lags === 'number' ? res.lags : lagLength, engine: 'python' }, `STAT_TEST(python): ${testType.toUpperCase()} on ${selectedVar}`);
       } catch (err: any) {
         alert(err?.message || 'Python unit-root test failed. Ensure the backend is running and you are signed in.');
       } finally {
@@ -211,6 +214,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
             type: 'stationarity',
             variable: selectedVar,
             n: N,
+            lags: lagLength,
             stat: adf.adfStat,
             pValue: adf.pValue,
             criticalValues: { '1%': adf.criticalValues.pct1, '5%': adf.criticalValues.pct5, '10%': adf.criticalValues.pct10 },
@@ -274,6 +278,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
             type: 'kpss',
             variable: selectedVar,
             n: N,
+            lags: lagLength,
             stat: kpss.kpssStat,
             pValue: null,
             reject: rejectNull,
@@ -289,6 +294,7 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
             type: 'phillips',
             variable: selectedVar,
             n: N,
+            lags: lagLength,
             stat: pp.ppStat,
             pValue: pp.pValue,
             criticalValues: { '1%': -3.46, '5%': -2.88, '10%': -2.57 },
@@ -299,8 +305,9 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
         }
 
         if (onRunComplete) {
+          const isUnitRootType = testType === 'stationarity' || testType === 'kpss' || testType === 'phillips';
           onRunComplete(
-            { testType, selectedVar, n: N },
+            { testType, selectedVar, n: N, ...(isUnitRootType ? { lags: lagLength } : {}) },
             `STAT_TEST: ${testType.toUpperCase()} on ${selectedVar}`
           );
         }
@@ -588,7 +595,23 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
                     )}
                   </p>
                 </div>
-                <CodeExportPanel title={`${testResult.type.toUpperCase()} Replication Code`} code={testCode} spec={createCanonicalAnalysisSpec({ module: 'statistical-tests', family: 'diagnostic', estimator: 'diagnostic', outcome: selectedVar, predictors: selectedVarX ? [selectedVarX] : [], datasetPath: testsFile, options: { testType, lagLength, researchGrade } })} />
+                {(testResult.type === 'stationarity' || testResult.type === 'kpss' || testResult.type === 'phillips') ? (
+                  <ShowCode
+                    parameters={{
+                      modelType: 'unit_root',
+                      yVariable: testResult.variable || selectedVar,
+                      xVariables: [],
+                      filePath: activeDataset?.name,
+                      options: {
+                        testType: testResult.type === 'kpss' ? 'kpss' : testResult.type === 'phillips' ? 'pp' : 'adf',
+                        lags: typeof testResult.lags === 'number' ? testResult.lags : lagLength,
+                        trend: 'constant',
+                      },
+                    }}
+                  />
+                ) : (
+                  <CodeExportPanel title={`${testResult.type.toUpperCase()} Replication Code`} code={testCode} spec={createCanonicalAnalysisSpec({ module: 'statistical-tests', family: 'diagnostic', estimator: 'diagnostic', outcome: selectedVar, predictors: selectedVarX ? [selectedVarX] : [], datasetPath: testsFile, options: { testType, lagLength, researchGrade } })} />
+                )}
               </div>
             ) : (
               <div className="bg-white border border-stone-200 rounded-2xl p-12 shadow-sm text-center space-y-4 flex flex-col items-center justify-center min-h-[350px]">
