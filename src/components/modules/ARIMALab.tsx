@@ -117,7 +117,9 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
     }, 100);
   };
 
-  const activeHistoryItem = history.find(h => h.results === results);
+  const activeHistoryItem = history.find(
+    h => h.results === results || (results && h.specification === `ARIMA(${p},${d},${q}) on ${targetVar} | Horizon: ${horizon}`)
+  );
 
   const handleDownloadForecast = () => {
     if (!results) return;
@@ -186,7 +188,7 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
     }
 
     try {
-      const series = (dataset.data || []).map(r => parseFloat(r[targetVar]));
+      const series = (dataset.data || []).map(r => parseFloat(r[targetVar])).filter(v => Number.isFinite(v));
       
       // Call the server API for Research-Grade ARIMA Estimation
       const headers = await getAuthHeaders();
@@ -210,7 +212,7 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
       const res = await response.json();
       setResults(res);
       const spec = `ARIMA(${p},${d},${q}) on ${targetVar} | Horizon: ${horizon}`;
-      onRunComplete(res, spec);
+      onRunComplete({ ...res, orders: [p, d, q], horizon }, spec);
 
       if (teachingState.isActive) {
         updateTeachingStep('Run projection');
@@ -227,10 +229,25 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
     }
     setIsPythonRunning(true);
     setPythonError(null);
+    setError(null);
     try {
-      const series = (dataset.data || []).map(r => parseFloat(r[targetVar]));
+      const series = (dataset.data || []).map(r => parseFloat(r[targetVar])).filter(v => Number.isFinite(v));
       const res = await runFullARIMA({ series, p, d, q, horizon });
       setPythonResult(res);
+      const spec = `ARIMA(${p},${d},${q}) on ${targetVar} | Horizon: ${horizon}`;
+      onRunComplete(
+        {
+          ...res,
+          order: [p, d, q],
+          orders: [p, d, q],
+          horizon,
+          n: res.n_obs,
+        },
+        spec,
+      );
+      if (teachingState.isActive) {
+        updateTeachingStep('Run projection');
+      }
     } catch (err: any) {
       setPythonError(err.message || 'Failed to run the full ARIMA model on the Python backend.');
     } finally {
@@ -448,6 +465,19 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
               </table>
             </div>
           </div>
+
+          <ShowCode
+            parameters={{
+              modelType: "arima",
+              yVariable: targetVar,
+              xVariables: [],
+              filePath: dataset?.name,
+              options: {
+                orders: [p, d, q],
+                horizon,
+              },
+            }}
+          />
         </div>
       )}
 
@@ -738,22 +768,23 @@ export default function ARIMALab({ dataset, onRunComplete, isLoading }: ARIMALab
                       xVars={[]}
                       modelType="ARIMA"
                     />
-
-                    <div className="pt-6 border-t border-slate-100">
-                      <ShowCode 
-                        parameters={{
-                          modelType: "arima",
-                          yVariable: targetVar,
-                          xVariables: [],
-                          filePath: dataset?.name,
-                          options: {
-                            orders: [p, d, q]
-                          }
-                        }}
-                      />
-                    </div>
                  </div>
                )}
+
+               <div className="pt-6 border-t border-slate-100">
+                 <ShowCode
+                   parameters={{
+                     modelType: "arima",
+                     yVariable: targetVar,
+                     xVariables: [],
+                     filePath: dataset?.name,
+                     options: {
+                       orders: [p, d, q],
+                       horizon,
+                     },
+                   }}
+                 />
+               </div>
             </div>
           )}
         </div>
