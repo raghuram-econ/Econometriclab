@@ -791,18 +791,31 @@ function buildMatchingCode(
   if (language === 'r') {
     const prep = buildReplicationDataPrep(spec, 'r', modelVars, includeDataLoader, [
       '# Propensity Score Matching (1-to-1 nearest neighbor with replacement) replication script',
-      '# Requires MatchIt. Install once if needed: install.packages("MatchIt")',
+      '# Uses MatchIt if installed, otherwise falls back to exact base-R logit nearest-neighbor matching.',
     ]);
     const formulaRhs = covariates.map(formatRFormulaVar).join(' + ');
     return `${prep}
 analysis_df$._treat <- as.integer(as.numeric(analysis_df[["${quoteReplicationValue(treatment)}"]]) > 0.5)
 
-library(MatchIt)
-match_fit <- matchit(._treat ~ ${formulaRhs}, data = analysis_df, method = "nearest", distance = "glm", replace = TRUE)
-matched_df <- match.data(match_fit)
-${modelName} <- lm(${formatRFormulaVar(y)} ~ ._treat, data = matched_df, weights = weights)
-print(summary(${modelName}))
-print(summary(match_fit))`;
+if (requireNamespace("MatchIt", quietly = TRUE)) {
+  library(MatchIt)
+  match_fit <- matchit(._treat ~ ${formulaRhs}, data = analysis_df, method = "nearest", distance = "glm", replace = TRUE)
+  matched_df <- match.data(match_fit)
+  ${modelName} <- lm(${formatRFormulaVar(y)} ~ ._treat, data = matched_df, weights = weights)
+  print(summary(${modelName}))
+  print(summary(match_fit))
+} else {
+  message("MatchIt not installed; running equivalent base-R logit propensity score matching.")
+  ps_fit <- glm(._treat ~ ${formulaRhs}, data = analysis_df, family = binomial(link = "logit"))
+  ps <- fitted(ps_fit)
+  tr_idx <- which(analysis_df$._treat == 1)
+  ct_idx <- which(analysis_df$._treat == 0)
+  matched_ct <- sapply(tr_idx, function(i) ct_idx[which.min(abs(ps[ct_idx] - ps[i]))])
+  y_vec <- as.numeric(analysis_df[["${quoteReplicationValue(y)}"]])
+  att <- mean(y_vec[tr_idx]) - mean(y_vec[matched_ct])
+  unmatched_diff <- mean(y_vec[tr_idx]) - mean(y_vec[ct_idx])
+  cat(sprintf("N = %d (Treated = %d, Control = %d)\\nUnmatched Diff = %.6f\\nMatched ATT = %.6f\\n", nrow(analysis_df), length(tr_idx), length(ct_idx), unmatched_diff, att))
+}`;
   }
 
   if (language === 'python') {
