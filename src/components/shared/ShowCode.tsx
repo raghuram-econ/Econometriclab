@@ -8,11 +8,12 @@ import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen
 import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
 import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
 import { generateLimitedCountReplicationCode } from '../../lib/replication/limitedCountCodegen';
+import { generateCausalReplicationCode } from '../../lib/replication/causalCodegen';
 import { ReplicationCodeAgent } from './ReplicationCodeAgent';
 
 export interface ShowCodeProps {
   parameters: {
-    modelType: "ols" | "quantile" | "logit" | "probit" | "ordered" | "tobit" | "poisson" | "negbin" | "heckman" | "panel_fe" | "panel_re" | "iv" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch" | "survival_cox";
+    modelType: "ols" | "quantile" | "logit" | "probit" | "ordered" | "tobit" | "poisson" | "negbin" | "heckman" | "panel_fe" | "panel_re" | "iv" | "did" | "staggered_did" | "rd" | "gmm" | "synthetic_control" | "matching" | "arima" | "unit_root" | "cointegration" | "johansen" | "var" | "garch" | "survival_cox";
     yVariable: string;
     xVariables: string[];
     filePath?: string;
@@ -32,6 +33,37 @@ export interface ShowCodeProps {
       timeEffects?: boolean;
       includeHausman?: boolean;
       instruments?: string[];
+      ivEndogenous?: string;
+      ivInstrument?: string;
+      ivControls?: string[];
+      didTreatment?: string;
+      didTime?: string;
+      didControls?: string[];
+      sdidId?: string;
+      sdidTime?: string;
+      sdidGroup?: string;
+      sdidControlGroup?: 'nevertreated' | 'notyettreated';
+      rdRunning?: string;
+      rdTreatment?: string;
+      rdDesign?: 'sharp' | 'fuzzy';
+      rdEngine?: 'browser' | 'python' | 'rdrobust';
+      rdCutoff?: number;
+      rdBandwidth?: number;
+      rdPolynomial?: 'linear' | 'quadratic';
+      gmmType?: 'difference' | 'system';
+      gmmEntity?: string;
+      gmmTime?: string;
+      scUnitVar?: string;
+      scTimeVar?: string;
+      scTreatedUnit?: string;
+      controlUnits?: string[];
+      scPreStart?: number;
+      scPreEnd?: number;
+      scPostEnd?: number;
+      treatment?: string;
+      covariates?: string[];
+      method?: string;
+      replacement?: boolean;
       orders?: [number, number, number]; // [p, d, q] for ARIMA
       horizon?: number;
       includeConstant?: boolean;
@@ -65,8 +97,9 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
 
   const { modelType: inputModelType, yVariable, xVariables, filePath, options: inputOptions = {} } = parameters;
   const advTsTypes = new Set(['unit_root', 'cointegration', 'johansen', 'var', 'garch']);
+  const causalNoDefaultX = new Set(['did', 'staggered_did', 'rd', 'gmm', 'synthetic_control']);
   const defaultY = yVariable || (Array.isArray(inputOptions.seriesVars) && inputOptions.seriesVars[0]) || 'y';
-  const defaultXVars = inputModelType === 'arima' || advTsTypes.has(inputModelType)
+  const defaultXVars = inputModelType === 'arima' || advTsTypes.has(inputModelType) || causalNoDefaultX.has(inputModelType)
     ? (xVariables || [])
     : (xVariables && xVariables.length > 0 ? xVariables : ['x1', 'x2', 'x3']);
   const normalizedOptions = (inputModelType === 'panel_fe' || inputModelType === 'panel_re')
@@ -113,10 +146,10 @@ export default function ShowCode({ parameters }: ShowCodeProps) {
   // Single-pass tokenizer so HTML attributes never collide with #, quotes, or keywords
   const highlightCode = (code: string, language: 'stata' | 'r' | 'python') => {
     const tokenRegex = language === 'stata'
-      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|ologit|margins|heckman|xtset|xtreg|ivregress|2sls|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|local|quietly|hausman|tsappend|predict|wntestq|list|sort|dfuller|pperron|kpss|egranger|vecrank|var|vargranger|varstable|arch|irf|create|table)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in|lags|maxlag|notrend|trend|nocons|distribution|arch|garch|oirf|impulse|response|step|replace|dydx|select|twostep|irr)\b/gm
+      ? /(^\s*\*[^\n]*|\/\/[^\n]*)|("(?:\\.|[^"\\])*")|\b(import|delimited|using|use|clear|keep|if|missing|mvdecode|regress|estat|ic|estimates|store|esttab|logit|probit|ologit|margins|heckman|xtset|xtreg|ivregress|2sls|gmm|arima|stcox|stset|tsset|poisson|nbreg|tobit|qreg|bsqreg|set|seed|capture|confirm|string|numeric|variable|encode|gen|double|byte|local|levelsof|display|scalar|quietly|hausman|tsappend|predict|wntestq|list|sort|dfuller|pperron|kpss|egranger|vecrank|var|vargranger|varstable|arch|irf|create|table|csdid|rdrobust|xtabond2|synth|psmatch2)\b|\b(vce|robust|cluster|fe|re|order|se|star|pr2|failure|ll|varnames|case|preserve|quantile|reps|mv|noconstant|residuals|mse|add|in|lags|maxlag|notrend|trend|nocons|distribution|arch|garch|oirf|impulse|response|step|replace|dydx|select|twostep|irr|ivar|gvar|method|notyet|estore|fuzzy|system|onestep|trunit|trperiod|xperiod|outcome|neighbor|common|clean)\b/gm
       : language === 'r'
-        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|clm|ordered|ordinal|MASS|AER|sampleSelection|heckit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length|urca|ur\.df|ur\.kpss|ur\.pp|ca\.jo|vars|VAR|causality|irf|rugarch|ugarchspec|ugarchfit|show|likelihood|infocriteria|seq_len|as\.numeric|ifelse|trimws|as\.character|dnorm|exp|unique|sort|table|sum)\b/g
-        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|OrderedModel|PanelOLS|RandomEffects|IV2SLS|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|get_margeff|transform_threshold_params|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|print_summary|debiased|cluster_entity|cluster_time|adfuller|kpss|PhillipsPerron|coint|coint_johansen|VAR|arch_model|test_causality|irf|to_numpy|astype|rescale|minimize|Categorical|norm|exp|sqrt|maximum|diag)\b/g;
+        ? /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(library|read\.csv|complete\.cases|na\.omit|drop_na|feols|modelsummary|lm|coeftest|vcovHC|vcovCL|glm|glm\.nb|tobit|clm|ordered|ordinal|MASS|AER|ivreg|sampleSelection|heckit|Arima|forecast|Box\.test|coxph|Surv|plm|pdata\.frame|pgmm|phtest|ts|summary|binomial|poisson|as\.formula|quantreg|rq|set\.seed|model\.matrix|residuals|hatvalues|crossprod|solve|diag|switch|cat|sprintf|nobs|logLik|AIC|BIC|coef|nrow|ncol|order|length|urca|ur\.df|ur\.kpss|ur\.pp|ca\.jo|vars|VAR|causality|irf|rugarch|ugarchspec|ugarchfit|show|likelihood|infocriteria|seq_len|as\.numeric|as\.integer|as\.character|ifelse|trimws|dnorm|exp|unique|sort|table|sum|did|att_gt|aggte|rdrobust|Synth|dataprep|synth|synth\.tab|MatchIt|matchit|match\.data|dplyr|group_by|arrange|mutate|ungroup|factor|match|setdiff)\b/g
+        : /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|as|from|print|def|return|class|if|else|elif|in|for|while|not)\b|\b(add_constant|OLS|QuantReg|Logit|Probit|OrderedModel|PanelOLS|RandomEffects|IV2SLS|IVGMM|ARIMA|CoxPHFitter|GLM|Poisson|NegativeBinomial|families|fit|summary|get_forecast|summary_frame|acorr_ljungbox|get_margeff|transform_threshold_params|read_csv|dropna|replace|copy|set_index|sort_values|reset_index|groupby|shift|print_summary|debiased|cluster_entity|cluster_time|adfuller|kpss|PhillipsPerron|coint|coint_johansen|VAR|arch_model|test_causality|irf|to_numpy|to_numeric|factorize|astype|rescale|minimize|Categorical|norm|exp|sqrt|maximum|diag|rdrobust|ATTgt|aggte|Dataprep|Synth|weights|mspe|att|NearestNeighbors|kneighbors|abond)\b/g;
 
     const nodes: React.ReactNode[] = [];
     let lastIndex = 0;
@@ -704,6 +737,17 @@ print(results.summary())`;
       || modelType === 'heckman'
     ) {
       return generateLimitedCountReplicationCode(analysisSpec, activeTab);
+    }
+    if (
+      modelType === 'iv'
+      || modelType === 'did'
+      || modelType === 'staggered_did'
+      || modelType === 'rd'
+      || modelType === 'gmm'
+      || modelType === 'synthetic_control'
+      || modelType === 'matching'
+    ) {
+      return generateCausalReplicationCode(analysisSpec, activeTab);
     }
     let raw: string;
     switch (activeTab) {

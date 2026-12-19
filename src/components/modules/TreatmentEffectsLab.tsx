@@ -14,8 +14,7 @@ import {
 import { Dataset } from '../../types';
 import { generateMasterDataset } from '../../lib/dataGenerators';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
-import CodeExportPanel from '../shared/CodeExportPanel';
-import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec';
+import ShowCode from '../shared/ShowCode';
 import { ResponsiveContainer, AreaChart as RecAreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import * as math from 'mathjs';
 import { estimateModel } from '../../lib/econometrics/estimators';
@@ -150,15 +149,6 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
   const [results, setResults] = useState<any | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'estimation' | 'att' | 'overlap' | 'balance'>('estimation');
-  const treatmentFile = activeDataset?.name?.toLowerCase().endsWith('.csv') ? activeDataset.name : 'dataset.csv';
-  const treatmentFormula = covariates.join(' + ') || '1';
-  const treatmentStataCovars = covariates.join(' ');
-  const treatmentPyCovars = covariates.map(v => `"${v}"`).join(', ');
-  const matchingCode = {
-    R: `# install.packages("MatchIt")\nlibrary(MatchIt)\ndata <- read.csv(file.choose())\ndata$${treatVar} <- as.integer(data$${treatVar} > 0.5)\nmatch_fit <- matchit(${treatVar} ~ ${treatmentFormula}, data = data, method = "nearest", distance = "glm", replace = TRUE)\nmatched <- match.data(match_fit)\natt_model <- lm(${outcomeVar} ~ ${treatVar}, data = matched, weights = weights)\nsummary(att_model)\nsummary(match_fit)`,
-    Stata: `* Install once: ssc install psmatch2\nimport delimited "${treatmentFile}", clear\ngen byte _treat = (${treatVar} > 0.5) if !missing(${treatVar})\npsmatch2 _treat ${treatmentStataCovars}, outcome(${outcomeVar}) neighbor(1) logit common\nreturn list`,
-    Python: `import pandas as pd\nimport statsmodels.api as sm\nfrom sklearn.neighbors import NearestNeighbors\ndf = pd.read_csv("${treatmentFile}").dropna(subset=["${treatVar}", "${outcomeVar}", ${treatmentPyCovars}]).copy()\ndf["_treat"] = (df["${treatVar}"] > 0.5).astype(int)\nX = sm.add_constant(df[[${treatmentPyCovars}]])\nps = sm.Logit(df["_treat"], X).fit(disp=False).predict(X).to_numpy()\ntreated = df["_treat"].to_numpy() == 1\ncontrols = ~treated\nmatcher = NearestNeighbors(n_neighbors=1).fit(ps[controls].reshape(-1, 1))\nindices = matcher.kneighbors(ps[treated].reshape(-1, 1), return_distance=False).ravel()\natt = (df.loc[treated, "${outcomeVar}"].to_numpy() - df.loc[controls, "${outcomeVar}"].to_numpy()[indices]).mean()\nprint("Nearest-neighbor matched ATT:", att)\nprint("Treated / control N:", treated.sum(), controls.sum())`,
-  };
 
   React.useEffect(() => {
     if (numericVariables.length > 2) {
@@ -210,17 +200,27 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
 
     setTimeout(() => {
       try {
-        const data = activeDataset.data;
+        const requiredCols = [outcomeVar, treatVar, ...covariates];
+        const data = (activeDataset.data || []).filter(row => {
+          if (!row) return false;
+          return requiredCols.every(col => {
+            const val = row[col];
+            return val !== undefined && val !== null && String(val).trim() !== '' && Number.isFinite(Number(val));
+          });
+        });
         const n_total = data.length;
+        if (n_total < covariates.length + 4) {
+          throw new Error("Insufficient complete numeric observations for Propensity Score Matching.");
+        }
 
         // Build matrices
-        const Y = data.map(row => parseFloat(row[outcomeVar]));
-        const T = data.map(row => (parseFloat(row[treatVar]) > 0.5 ? 1 : 0));
+        const Y = data.map(row => Number(row[outcomeVar]));
+        const T = data.map(row => (Number(row[treatVar]) > 0.5 ? 1 : 0));
 
         // Covariates matrix (include Constant intercept)
         const X_mat = data.map(row => {
           const rowX = [1.0];
-          covariates.forEach(c => rowX.push(parseFloat(row[c]) || 0));
+          covariates.forEach(c => rowX.push(Number(row[c])));
           return rowX;
         });
 
@@ -295,9 +295,10 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
           };
         });
 
-        setResults({
+        const resultPayload = {
           treatVar,
           outcomeVar,
+          covariates: [...covariates],
           n_treated: treatedIdx.length,
           n_control: controlIdx.length,
           att,
@@ -306,7 +307,13 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
           unmatchedDiff,
           densityData,
           balanceMetrics
-        });
+        };
+
+        setResults(resultPayload);
+        onRunComplete?.(
+          resultPayload,
+          `Propensity Score Matching: ${outcomeVar} ~ ${treatVar} | ${covariates.join(' + ')}`
+        );
 
         setActiveTab('att');
       } catch (err: any) {
@@ -510,7 +517,20 @@ export default function TreatmentEffectsLab({ dataset: propDataset, onRunComplet
                   )}
                 </p>
               </div>
-              <CodeExportPanel title="Propensity-Score Matching Replication Code" code={matchingCode} spec={createCanonicalAnalysisSpec({ module: 'treatment-effects', family: 'matching', estimator: 'matching', outcome: outcomeVar, predictors: [treatVar, ...covariates], datasetPath: treatmentFile, options: { treatment: treatVar, covariates, method: 'nearest', replacement: true } })} />
+              <ShowCode
+                parameters={{
+                  modelType: 'matching',
+                  yVariable: results.outcomeVar,
+                  xVariables: results.covariates || covariates,
+                  filePath: activeDataset?.name,
+                  options: {
+                    treatment: results.treatVar,
+                    covariates: results.covariates || covariates,
+                    method: 'nearest',
+                    replacement: true,
+                  },
+                }}
+              />
             </div>
           )}
 

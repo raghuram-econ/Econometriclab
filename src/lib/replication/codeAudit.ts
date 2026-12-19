@@ -71,18 +71,33 @@ const estimatorPatterns: Record<string, Record<ReplicationLanguage, RegExp>> = {
   },
   did: {
     r: /\b(?:lm|feols)\s*\(/i,
-    python: /\b(?:OLS|PanelOLS|did)\b/i,
+    python: /\b(?:(?:sm\.)?OLS|PanelOLS|did)\b/i,
     stata: /^\s*(?:regress|xtreg)\s+/im,
   },
+  staggered_did: {
+    r: /\batt_gt\s*\(/i,
+    python: /\bATTgt\s*\(/i,
+    stata: /^\s*csdid\s+/im,
+  },
   rd: {
-    r: /\b(?:rdrobust|lm)\s*\(/i,
-    python: /\brdrobust\s*\(/i,
-    stata: /^\s*(?:rdrobust|regress)\s+/im,
+    r: /\b(?:rdrobust|ivreg|lm|feols)\s*\(/i,
+    python: /\b(?:rdrobust|IV2SLS|(?:sm\.)?OLS)\s*\(/i,
+    stata: /^\s*(?:rdrobust|ivregress\s+2sls|regress)\s+/im,
   },
   gmm: {
-    r: /\bpgmm\s*\(/i,
-    python: /\b(?:ArellanoBond|DynamicPanelGMM)\b/i,
-    stata: /^\s*(?:xtabond2|xtabond)\s+/im,
+    r: /\b(?:pgmm|ivreg)\s*\(/i,
+    python: /\b(?:regression\.abond|IVGMM|ArellanoBond|DynamicPanelGMM)\b/i,
+    stata: /^\s*(?:xtabond2|xtabond|ivregress\s+gmm)\s+/im,
+  },
+  synthetic_control: {
+    r: /\bsynth\s*\(/i,
+    python: /\bSynth\s*\(/i,
+    stata: /^\s*synth\s+/im,
+  },
+  synth: {
+    r: /\bsynth\s*\(/i,
+    python: /\bSynth\s*\(/i,
+    stata: /^\s*synth\s+/im,
   },
   poisson: {
     r: /\bglm\s*\([^\n]*poisson/i,
@@ -306,6 +321,7 @@ const PANEL_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re']);
 const PANEL_OR_POOLED_ESTIMATORS = new Set(['fe', 'panel_fe', 're', 'panel_re', 'pooled']);
 const ADV_TS_ESTIMATORS = new Set(['unit_root', 'adf', 'kpss', 'pp', 'cointegration', 'johansen', 'var', 'garch']);
 const LIMITED_COUNT_ESTIMATORS = new Set(['logit', 'probit', 'ordered', 'tobit', 'poisson', 'negbin', 'heckman']);
+const CAUSAL_ESTIMATORS = new Set(['iv', 'did', 'staggered_did', 'staggered', 'csdid', 'rd', 'gmm', 'synthetic_control', 'synth', 'matching']);
 
 function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; timeId: string } {
   const panelId = typeof spec.options.panelId === 'string' && spec.options.panelId.trim()
@@ -324,6 +340,7 @@ function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; time
 function hasRobustInference(code: string, language: ReplicationLanguage, spec: CanonicalAnalysisSpec): boolean {
   const estimatorKey = spec.estimator.toLowerCase();
   const isPanel = PANEL_ESTIMATORS.has(estimatorKey);
+  const usesLinearmodelsCov = isPanel || estimatorKey === 'iv';
   const { panelId, timeId } = getPanelIndexVars(spec);
   const clusterVar = spec.inference.cluster;
   if (clusterVar) {
@@ -342,7 +359,7 @@ function hasRobustInference(code: string, language: ReplicationLanguage, spec: C
     if (language === 'python') {
       const olsCluster = new RegExp(`cov_kwds\\s*=\\s*\\{[^}]*groups[^}]*["']${escapedCluster}["']`, 'i').test(code);
       if (olsCluster) return true;
-      if (isPanel && /cov_type\s*=\s*["']clustered["']/i.test(code)) {
+      if (usesLinearmodelsCov && /cov_type\s*=\s*["']clustered["']/i.test(code)) {
         if (panelId && clusterVar === panelId && /\bcluster_entity\s*=\s*True\b/i.test(code)) return true;
         if (timeId && clusterVar === timeId && /\bcluster_time\s*=\s*True\b/i.test(code)) return true;
         return new RegExp(`clusters\\s*=\\s*[^\\n]*["']${escapedCluster}["']`, 'i').test(code);
@@ -365,7 +382,7 @@ function hasRobustInference(code: string, language: ReplicationLanguage, spec: C
     return packageBased || baseRImplementation;
   }
   if (language === 'python') {
-    if (isPanel) {
+    if (usesLinearmodelsCov) {
       return /\bcov_type\s*=\s*["']robust["']/i.test(code);
     }
     const escaped = escapeRegExp(correction);
@@ -431,11 +448,46 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
           : []),
       ].filter(Boolean)
     : [];
+  const causalOptionVars = CAUSAL_ESTIMATORS.has(estimatorKey)
+    ? (() => {
+        const opts = input.spec.options;
+        const pick = (...keys: string[]) => keys
+          .map(k => (typeof opts[k] === 'string' ? String(opts[k]).trim() : ''))
+          .filter(Boolean);
+        const pickArr = (...keys: string[]) => keys
+          .flatMap(k => (Array.isArray(opts[k]) ? (opts[k] as unknown[]).map(v => String(v).trim()) : []))
+          .filter(Boolean);
+        if (estimatorKey === 'iv') {
+          return [...pick('ivEndogenous', 'endogenousVar', 'endogenous', 'ivInstrument'), ...pickArr('ivControls', 'instruments')];
+        }
+        if (estimatorKey === 'did') {
+          return [...pick('didTreatment', 'didTime'), ...pickArr('didControls')];
+        }
+        if (estimatorKey === 'staggered_did' || estimatorKey === 'staggered' || estimatorKey === 'csdid') {
+          return pick('sdidId', 'idVar', 'sdidTime', 'timeVar', 'sdidGroup', 'groupVar');
+        }
+        if (estimatorKey === 'rd') {
+          const isFuzzy = String(opts.rdDesign || opts.design || '').toLowerCase() === 'fuzzy';
+          return [...pick('rdRunning', 'runningVar'), ...(isFuzzy ? pick('rdTreatment', 'treatment') : [])];
+        }
+        if (estimatorKey === 'gmm') {
+          return pick('gmmEntity', 'gmmTime');
+        }
+        if (estimatorKey === 'synthetic_control' || estimatorKey === 'synth') {
+          return pick('scUnitVar', 'unitVar', 'scTimeVar', 'timeVar');
+        }
+        if (estimatorKey === 'matching') {
+          return [...pick('treatment', 'treatVar'), ...pickArr('covariates')];
+        }
+        return [];
+      })()
+    : [];
   const requiredVariables = [
     input.spec.outcome,
     ...input.spec.predictors,
     ...(ADV_TS_ESTIMATORS.has(estimatorKey) ? seriesVars : []),
     ...heckmanVars,
+    ...causalOptionVars,
     ...(PANEL_ESTIMATORS.has(estimatorKey) ? [panelId, timeId] : []),
     ...((estimatorKey === 'arima' || ADV_TS_ESTIMATORS.has(estimatorKey)) && timeId ? [timeId] : []),
   ].filter(Boolean);
@@ -487,6 +539,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     || estimatorKey === 'arima'
     || ADV_TS_ESTIMATORS.has(estimatorKey)
     || LIMITED_COUNT_ESTIMATORS.has(estimatorKey)
+    || CAUSAL_ESTIMATORS.has(estimatorKey)
   ) {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
@@ -773,6 +826,48 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
           : 'Do not pass a constant-augmented X matrix into statsmodels OrderedModel.',
       });
     }
+  }
+
+  if (estimatorKey === 'iv' && input.language === 'python') {
+    const debiasedPassed = /\bdebiased\s*=\s*True\b/i.test(executable);
+    checks.push({
+      label: 'Python IV small-sample inference',
+      passed: debiasedPassed,
+      detail: debiasedPassed
+        ? 'IV2SLS requests debiased=True small-sample (n - k) SEs matching the app.'
+        : 'Add debiased=True to IV2SLS(...).fit(...) so standard errors use n - k degrees of freedom.',
+    });
+  }
+
+  if (estimatorKey === 'gmm') {
+    const gmmType = String(input.spec.options.gmmType || 'difference').toLowerCase();
+    if (gmmType === 'system' && input.language === 'r') {
+      const individualEffect = /\beffect\s*=\s*["']individual["']/i.test(executable);
+      checks.push({
+        label: 'R System GMM individual effects',
+        passed: individualEffect,
+        detail: individualEffect
+          ? 'pgmm sets effect = "individual" to avoid plm\'s silent twoways time-dummy default.'
+          : 'Set effect = "individual" in plm::pgmm() to match pydynpd and xtabond2 conventions.',
+      });
+    }
+  }
+
+  if (estimatorKey === 'rd') {
+    const rdDesign = String(input.spec.options.rdDesign || input.spec.options.design || 'sharp').toLowerCase();
+    const rdEngine = String(input.spec.options.rdEngine || input.spec.options.engine || 'browser').toLowerCase();
+    const expectedCommandOk = rdEngine === 'python' || rdEngine === 'rdrobust'
+      ? (/\brdrobust\s*(?:\(|\s+)/i.test(executable) && (rdDesign !== 'fuzzy' || /\bfuzzy\b/i.test(executable)))
+      : rdDesign === 'fuzzy'
+        ? (input.language === 'r' ? /\b(?:ivreg|feols)\s*\(/i.test(executable) : input.language === 'python' ? /\bIV2SLS\s*\(/i.test(executable) : /^\s*ivregress\s+2sls\s+/im.test(executable))
+        : (input.language === 'r' ? /\blm\s*\(/i.test(executable) : input.language === 'python' ? /\b(?:sm\.)?OLS\s*\(/i.test(executable) : /^\s*regress\s+/im.test(executable));
+    checks.push({
+      label: 'RD engine & compliance parity',
+      passed: expectedCommandOk,
+      detail: expectedCommandOk
+        ? `Matches ${rdEngine === 'python' || rdEngine === 'rdrobust' ? 'rdrobust' : 'local'} ${rdDesign} RD estimator.`
+        : `Expected ${rdDesign} RD command for ${rdEngine} mode was not detected.`,
+    });
   }
 
   return checks;

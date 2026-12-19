@@ -9,6 +9,7 @@ import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen
 import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
 import { generateAdvancedTimeSeriesCode } from '../../lib/replication/advancedTimeSeriesCodegen';
 import { generateLimitedCountReplicationCode } from '../../lib/replication/limitedCountCodegen';
+import { generateCausalReplicationCode } from '../../lib/replication/causalCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -33,7 +34,7 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
   const parseSpecification = (item: ModelHistoryItem) => {
     let yVar = 'y';
     let xVars: string[] = [];
-    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'limited' | 'poisson' | 'negbin' | 'heckman' = 'ols';
+    let modelType: 'ols' | 'quantile' | 'fe' | 'arima' | 'unit_root' | 'cointegration' | 'johansen' | 'var' | 'garch' | 'causal' | 'matching' | 'limited' | 'poisson' | 'negbin' | 'heckman' = 'ols';
     let options: any = {};
 
     const spec = item.specification || '';
@@ -272,38 +273,84 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
       options.trend = item.results?.trend || 'constant';
     } else if (moduleLower === 'causal') {
       modelType = 'causal';
-      if (item.results) {
-        options.causalType = item.results.causalType;
-        if (item.results.causalType === 'did') {
-          yVar = item.results.didOutcome || 'y';
-          xVars = item.results.didControls || [];
-          options.didTreatment = item.results.didTreatment || 'treated';
-          options.didTime = item.results.didTime || 'post';
-        } else if (item.results.causalType === 'iv') {
-          yVar = item.results.ivOutcome || 'y';
-          xVars = item.results.ivControls || [];
-          options.ivEndogenous = item.results.ivEndogenous || 'x';
-          options.ivInstrument = item.results.ivInstrument || 'z';
-          const secondStage = item.results.secondStage || {};
-          options.robust = !!secondStage.robust || !!secondStage.isRobust;
-          options.cluster = secondStage.clusterVar;
-        } else if (item.results.causalType === 'rd') {
-          yVar = item.results.rdOutcome || 'y';
-          options.rdRunning = item.results.rdRunning || 'r';
-          options.rdCutoff = item.results.rdCutoff ?? 0;
-          options.rdBandwidth = item.results.rdBandwidth ?? 1;
-          options.rdPolynomial = item.results.rdPolynomial || 'linear';
-        } else if (item.results.causalType === 'gmm') {
-          yVar = item.results.gmmDep || 'y';
-          xVars = item.results.gmmInstruments || [];
-          options.gmmType = item.results.gmmType === 'system' ? 'system' : 'difference';
-          options.gmmEntity = item.results.gmmEntity || 'id';
-          options.gmmTime = item.results.gmmTime || 'year';
-        }
+      const res = item.results || {};
+      const rawCausal = String(res.causalType || '').trim().toLowerCase();
+      const inferredCausal = rawCausal
+        || (/staggered/i.test(spec) ? 'staggered_did'
+          : /synthetic control/i.test(spec) ? 'synthetic_control'
+            : /rdd|discontinuity|\brd\b/i.test(spec) ? 'rd'
+              : /gmm|arellano|blundell/i.test(spec) ? 'gmm'
+                : /2sls|\biv\b/i.test(spec) ? 'iv'
+                  : /difference-in-differences|\bdid\b/i.test(spec) ? 'did'
+                    : '');
+      const causalType = inferredCausal === 'synth' ? 'synthetic_control' : inferredCausal;
+      options.causalType = causalType;
+      if (causalType === 'did') {
+        yVar = res.didOutcome || 'y';
+        xVars = Array.isArray(res.didControls) ? res.didControls : [];
+        options.didTreatment = res.didTreatment || 'treated';
+        options.didTime = res.didTime || 'post';
+        options.didControls = xVars;
+        options.cluster = res.didClusterVar;
+        options.robust = !res.didClusterVar;
+      } else if (causalType === 'iv') {
+        yVar = res.ivOutcome || 'y';
+        const endog = res.ivEndogenous || 'x';
+        const ivControls = Array.isArray(res.ivControls) ? res.ivControls : [];
+        xVars = [endog, ...ivControls];
+        options.ivEndogenous = endog;
+        options.ivControls = ivControls;
+        options.ivInstrument = res.ivInstrument || 'z';
+        options.instruments = res.ivInstrument ? [res.ivInstrument] : ['z'];
+        const secondStage = res.secondStage || {};
+        options.robust = !!secondStage.robust || !!secondStage.isRobust;
+        options.cluster = secondStage.clusterVar;
+      } else if (causalType === 'rd') {
+        yVar = res.rdOutcome || 'y';
+        xVars = [];
+        options.rdRunning = res.rdRunning || 'r';
+        options.rdTreatment = res.rdTreatment || 'treated';
+        options.rdDesign = res.design === 'fuzzy' || /fuzzy/i.test(spec) ? 'fuzzy' : 'sharp';
+        options.rdEngine = res.engine === 'python' || /rdrobust/i.test(spec) ? 'python' : 'browser';
+        options.rdCutoff = res.rdCutoff ?? res.cutoff ?? 0;
+        options.rdBandwidth = res.rdBandwidth ?? res.bandwidth ?? 1;
+        options.rdPolynomial = res.rdPolynomial || 'linear';
+      } else if (causalType === 'gmm') {
+        yVar = res.gmmDep || 'y';
+        xVars = Array.isArray(res.gmmInstruments) ? res.gmmInstruments : [];
+        options.gmmType = res.gmmType === 'system' ? 'system' : 'difference';
+        options.gmmEntity = res.gmmEntity || 'id';
+        options.gmmTime = res.gmmTime || 'year';
+      } else if (causalType === 'staggered_did') {
+        yVar = res.sdidOutcome || 'y';
+        xVars = [];
+        options.sdidId = res.sdidId || 'id';
+        options.sdidTime = res.sdidTime || 'year';
+        options.sdidGroup = res.sdidGroup || 'g';
+        options.sdidControlGroup = res.sdidControlGroup || res.controlGroup || 'nevertreated';
+      } else if (causalType === 'synthetic_control') {
+        yVar = res.scOutcomeVar || 'y';
+        xVars = [];
+        options.scUnitVar = res.scUnitVar || 'unit';
+        options.scTimeVar = res.scTimeVar || 'year';
+        options.scTreatedUnit = res.scTreatedUnit || 'Treated';
+        options.controlUnits = Array.isArray(res.controlUnits) ? res.controlUnits : [];
+        options.scPreStart = res.scPreStart ?? 2000;
+        options.scPreEnd = res.scPreEnd ?? 2009;
+        options.scPostEnd = res.scPostEnd ?? 2014;
+      } else {
+        options.unsupportedModuleType = `causal estimator: ${causalType || 'unspecified'}`;
       }
-      if (!['did', 'iv', 'rd', 'gmm'].includes(options.causalType)) {
-        options.unsupportedModuleType = `causal estimator: ${options.causalType || 'unspecified'}`;
-      }
+    } else if (moduleLower === 'treatment' || moduleLower === 'treatment-effects' || moduleLower === 'matching') {
+      modelType = 'matching';
+      const res = item.results || {};
+      yVar = String(res.outcomeVar || 'y').trim();
+      const covs = Array.isArray(res.covariates) ? res.covariates.map(String) : [];
+      xVars = covs;
+      options.treatment = String(res.treatVar || 'treated').trim();
+      options.covariates = covs;
+      options.method = 'nearest';
+      options.replacement = true;
     } else if (moduleLower === 'limited') {
       modelType = 'limited';
       const orderedMatch = spec.match(/^Proportional-Odds Ordered Logit:\s*(.+?)\s*~\s*(.+)$/i);
@@ -1072,8 +1119,11 @@ summary(ol_model)
     || modelType === 'negbin'
     || modelType === 'heckman'
   );
+  const isCausalCodegenModel = !options.unsupportedModuleType && (
+    modelType === 'causal' || modelType === 'matching'
+  );
   const auditLanguage = lang;
-  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel && !isLimitedCountModel
+  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima' && !isAdvTsModel && !isLimitedCountModel && !isCausalCodegenModel
     ? getPythonReplicationCode()
     : null;
   const unsupportedTarget = options.unsupportedModuleType || pythonResult?.unsupportedTarget;
@@ -1090,11 +1140,13 @@ summary(ol_model)
             ? generateAdvancedTimeSeriesCode(analysisSpec, auditLanguage)
             : isLimitedCountModel
               ? generateLimitedCountReplicationCode(analysisSpec, auditLanguage)
-              : lang === 'stata'
-                ? getStataReplicationCode()
-                : lang === 'r'
-                  ? getRReplicationCode()
-                  : pythonResult!.code;
+              : isCausalCodegenModel
+                ? generateCausalReplicationCode(analysisSpec, auditLanguage)
+                : lang === 'stata'
+                  ? getStataReplicationCode()
+                  : lang === 'r'
+                    ? getRReplicationCode()
+                    : pythonResult!.code;
   const filename = lang === 'stata'
     ? 'replicate_analysis.do'
     : lang === 'r'
