@@ -65,13 +65,17 @@ export function standaloneDurbinWatson(values: number[]) {
   return { n: N, stat: dwStat, diagnosis };
 }
 
-export function ramseyReset(Y_val: number[], X_val: number[]) {
+export function ramseyReset(Y_val: number[], X_val: number[] | number[][]) {
   // Ramsey RESET Test
-  // 1. Fit OLS: Y = b0 + b1 * X
-  // 2. Fit auxiliary: Y = b0 + b1 * X + c1 * Y_hat^2 + c2 * Y_hat^3
+  // 1. Fit OLS: Y = b0 + X * b
+  // 2. Fit auxiliary: Y = b0 + X * b + c1 * Y_hat^2 + c2 * Y_hat^3
   // 3. F-test on restriction c1 = c2 = 0
   const N_spec = Y_val.length;
-  const X_mat = X_val.map(x => [1, x]);
+  const rows: number[][] = X_val.length > 0 && Array.isArray(X_val[0])
+    ? (X_val as number[][])
+    : (X_val as number[]).map(x => [x]);
+  const k = rows[0]?.length ?? 1;
+  const X_mat = rows.map(r => [1, ...r]);
 
   // Run OLS 1
   const Xt1 = math.transpose(X_mat);
@@ -84,8 +88,8 @@ export function ramseyReset(Y_val: number[], X_val: number[]) {
   const rss1 = res1.reduce((sum, r) => sum + r * r, 0);
 
   // Run OLS 2 (Ramsey auxiliary regression with Y_hat^2 and Y_hat^3)
-  const X_aux = X_val.map((x, idx) => [1, x, (Y_hat[idx] ?? 0) ** 2, (Y_hat[idx] ?? 0) ** 3]) as any as number[][];
-  const k_aux = 4;
+  const X_aux = rows.map((r, idx) => [1, ...r, (Y_hat[idx] ?? 0) ** 2, (Y_hat[idx] ?? 0) ** 3]) as any as number[][];
+  const k_aux = k + 3;
 
   const Xt2 = math.transpose(X_aux);
   const XtX2 = math.multiply(Xt2, X_aux);

@@ -61,7 +61,8 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
   // Selected variables and test settings
   const [testType, setTestType] = useState<'normality' | 'stationarity' | 'kpss' | 'phillips' | 'autocorrelation' | 'specification'>('normality');
   const [selectedVar, setSelectedVar] = useState<string>('');
-  const [selectedVarX, setSelectedVarX] = useState<string>(''); // For specification / autocorrelation auxiliary OLS
+  const [selectedVarX, setSelectedVarX] = useState<string>(''); // For autocorrelation auxiliary OLS
+  const [selectedVarsX, setSelectedVarsX] = useState<string[]>([]); // Multi-select X for Ramsey RESET
   const [lagLength, setLagLength] = useState<number>(1);
   const [testResult, setTestResult] = useState<any | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -90,6 +91,12 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
         const fallback = numericVariables.find(v => v !== effectiveVar);
         if (fallback) setSelectedVarX(fallback);
       }
+      setSelectedVarsX(prev => {
+        const cleaned = prev.filter(v => v !== effectiveVar && numericVariables.includes(v));
+        if (cleaned.length > 0) return cleaned;
+        const fallback = numericVariables.find(v => v !== effectiveVar);
+        return fallback ? [fallback] : [];
+      });
     }
   }, [numericVariables, selectedVar, selectedVarX]);
 
@@ -201,30 +208,32 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
         }
         else if (testType === 'specification') {
           // Ramsey RESET Test
-          // 1. Fit OLS: Y = b0 + b1 * X
-          // 2. Fit auxiliary: Y = b0 + b1 * X + c1 * Y_hat^2 + c2 * Y_hat^3
+          // 1. Fit OLS: Y = b0 + X * b
+          // 2. Fit auxiliary: Y = b0 + X * b + c1 * Y_hat^2 + c2 * Y_hat^3
           // 3. F-test on restriction c1 = c2 = 0
-          if (!selectedVarX || selectedVar === selectedVarX) {
-            throw new Error("Please select a different independent variable (X) to estimate.");
+          const validXs = selectedVarsX.filter(v => v && v !== selectedVar && numericVariables.includes(v));
+          if (validXs.length === 0) {
+            throw new Error("Please select at least one independent variable (X) different from Y.");
           }
 
           const isFiniteCell = (val: any) =>
             val !== undefined && val !== null && String(val).trim() !== '' && Number.isFinite(Number(val));
           const pairedRows = activeDataset.data.filter(
-            row => row && isFiniteCell(row[selectedVar]) && isFiniteCell(row[selectedVarX])
+            row => row && isFiniteCell(row[selectedVar]) && validXs.every(v => isFiniteCell(row[v]))
           );
-          if (pairedRows.length < 6) {
-            throw new Error("Insufficient complete (Y, X) pairs for Ramsey RESET test.");
+          if (pairedRows.length < validXs.length + 5) {
+            throw new Error("Insufficient complete (Y, X) observations for Ramsey RESET test.");
           }
           const Y_val = pairedRows.map(row => Number(row[selectedVar]));
-          const X_val = pairedRows.map(row => Number(row[selectedVarX]));
+          const X_mat = pairedRows.map(row => validXs.map(v => Number(row[v])));
 
-          const reset = ramseyReset(Y_val, X_val);
+          const reset = ramseyReset(Y_val, X_mat);
 
           setTestResult({
             type: 'specification',
             variable: selectedVar,
-            varX: selectedVarX,
+            varX: validXs.join(', '),
+            varsX: validXs,
             n: reset.n,
             stat: reset.stat,
             pValue: reset.pValue,
@@ -369,19 +378,33 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
 
               {testType === 'specification' && (
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-stone-700">3. Independent Variable (X)</label>
-                  <select
-                    value={selectedVarX}
-                    onChange={(e) => {
-                      setSelectedVarX(e.target.value);
-                      setTestResult(null);
-                    }}
-                    className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-2.5 text-xs text-stone-800 font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  >
-                    {numericVariables.filter(v => v !== selectedVar).map(v => (
-                      <option key={v} value={v}>{v}</option>
-                    ))}
-                  </select>
+                  <label className="text-xs font-bold text-stone-700">
+                    3. Independent Variables (X) <span className="font-normal text-stone-400">({selectedVarsX.length} selected)</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto bg-stone-50 border border-stone-200 rounded-xl p-2.5">
+                    {numericVariables.filter(v => v !== selectedVar).map(v => {
+                      const checked = selectedVarsX.includes(v);
+                      return (
+                        <label
+                          key={v}
+                          className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${checked ? 'bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold' : 'text-stone-700 hover:bg-stone-100 border border-transparent'}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedVarsX(prev =>
+                                prev.includes(v) ? prev.filter(item => item !== v) : [...prev, v]
+                              );
+                              setTestResult(null);
+                            }}
+                            className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="truncate">{v}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -588,7 +611,11 @@ export default function StatTestsLab({ dataset: propDataset, onRunComplete }: St
                           ? 'durbin_watson'
                           : 'ramsey_reset',
                       yVariable: testResult.variable || selectedVar,
-                      xVariables: (testResult.type === 'specification' || testResult.type === 'autocorrelation') && selectedVarX ? [selectedVarX] : [],
+                      xVariables: testResult.type === 'specification'
+                        ? (testResult.varsX || selectedVarsX)
+                        : testResult.type === 'autocorrelation' && selectedVarX
+                          ? [selectedVarX]
+                          : [],
                       filePath: activeDataset?.name,
                     }}
                   />
