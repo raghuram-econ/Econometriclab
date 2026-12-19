@@ -6,6 +6,7 @@ import { createCanonicalAnalysisSpec } from '../../lib/replication/analysisSpec'
 import { generateOlsReplicationCode } from '../../lib/replication/olsCodegen';
 import { generateQuantileReplicationCode } from '../../lib/replication/quantileCodegen';
 import { generatePanelReplicationCode } from '../../lib/replication/panelCodegen';
+import { generateArimaReplicationCode } from '../../lib/replication/arimaCodegen';
 
 interface ReplicationCodeTabProps {
   activeRun: ModelHistoryItem | null;
@@ -125,6 +126,41 @@ export const ReplicationCodeTab: React.FC<ReplicationCodeTabProps> = ({ activeRu
       } else {
         const fallbackMatch = spec.match(/on\s+(.+)$/i);
         yVar = fallbackMatch && fallbackMatch[1] ? fallbackMatch[1].trim() : 'series';
+      }
+      const orderMatch = spec.match(/ARIMA\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i);
+      if (orderMatch) {
+        options.orders = [
+          parseInt(orderMatch[1] ?? '1', 10),
+          parseInt(orderMatch[2] ?? '1', 10),
+          parseInt(orderMatch[3] ?? '1', 10),
+        ];
+      }
+      const horizonMatch = spec.match(/Horizon:\s*(\d+)/i);
+      if (horizonMatch) {
+        options.horizon = parseInt(horizonMatch[1] ?? '12', 10);
+      }
+      if (item.results) {
+        if (Array.isArray(item.results.orders) && item.results.orders.length === 3) {
+          options.orders = item.results.orders;
+        }
+        if (typeof item.results.horizon === 'number') {
+          options.horizon = item.results.horizon;
+        }
+        if (item.results.timeVar || item.results.timeId) {
+          options.timeId = item.results.timeVar || item.results.timeId;
+        }
+        if (item.results.includeConstant !== undefined) {
+          options.includeConstant = !!item.results.includeConstant;
+        }
+        if (item.results.includeDrift !== undefined) {
+          options.includeDrift = !!item.results.includeDrift;
+        }
+        if (typeof item.results.confidenceLevel === 'number') {
+          options.confidenceLevel = item.results.confidenceLevel;
+        }
+        if (item.results.missingCodes !== undefined) {
+          options.missingCodes = item.results.missingCodes;
+        }
       }
     } else if (moduleLower === 'causal') {
       modelType = 'causal';
@@ -867,7 +903,7 @@ summary(ol_model)
   };
 
   const auditLanguage = lang;
-  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe'
+  const pythonResult = lang === 'python' && modelType !== 'ols' && modelType !== 'quantile' && modelType !== 'fe' && modelType !== 'arima'
     ? getPythonReplicationCode()
     : null;
   const unsupportedTarget = options.unsupportedModuleType || pythonResult?.unsupportedTarget;
@@ -878,11 +914,13 @@ summary(ol_model)
       ? generateQuantileReplicationCode(analysisSpec, auditLanguage)
       : modelType === 'fe'
         ? generatePanelReplicationCode(analysisSpec, auditLanguage)
-        : lang === 'stata'
-          ? getStataReplicationCode()
-          : lang === 'r'
-            ? getRReplicationCode()
-            : pythonResult!.code;
+        : modelType === 'arima'
+          ? generateArimaReplicationCode(analysisSpec, auditLanguage)
+          : lang === 'stata'
+            ? getStataReplicationCode()
+            : lang === 'r'
+              ? getRReplicationCode()
+              : pythonResult!.code;
   const filename = lang === 'stata'
     ? 'replicate_analysis.do'
     : lang === 'r'

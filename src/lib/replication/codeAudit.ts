@@ -283,7 +283,9 @@ function getPanelIndexVars(spec: CanonicalAnalysisSpec): { panelId: string; time
       : typeof spec.options.entity === 'string' ? spec.options.entity.trim() : '';
   const timeId = typeof spec.options.timeId === 'string' && spec.options.timeId.trim()
     ? spec.options.timeId.trim()
-    : typeof spec.options.time === 'string' ? spec.options.time.trim() : '';
+    : typeof spec.options.timeVar === 'string' && spec.options.timeVar.trim()
+      ? spec.options.timeVar.trim()
+      : typeof spec.options.time === 'string' ? spec.options.time.trim() : '';
   return { panelId, timeId };
 }
 
@@ -387,6 +389,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     input.spec.outcome,
     ...input.spec.predictors,
     ...(PANEL_ESTIMATORS.has(estimatorKey) ? [panelId, timeId] : []),
+    ...(estimatorKey === 'arima' && timeId ? [timeId] : []),
   ].filter(Boolean);
   const missingVariables = [...new Set(requiredVariables)].filter(variable => !containsIdentifier(executable, variable));
   const checks: ReplicationCodeCheck[] = [
@@ -429,7 +432,7 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
     });
   }
 
-  if (estimatorKey === 'ols' || estimatorKey === 'quantile' || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey)) {
+  if (estimatorKey === 'ols' || estimatorKey === 'quantile' || PANEL_OR_POOLED_ESTIMATORS.has(estimatorKey) || estimatorKey === 'arima') {
     const listwisePassed = hasListwiseDrop(executable, input.language);
     checks.push({
       label: 'Consistent complete-case sample',
@@ -487,6 +490,53 @@ export function auditReplicationCode(input: ReplicationCodeAuditInput): Replicat
         ? 'RandomEffects explicitly adds a constant term to match R plm and Stata xtreg, re.'
         : 'Add sm.add_constant(..., has_constant="add") because linearmodels.RandomEffects omits the intercept by default.',
     });
+  }
+
+  if (estimatorKey === 'arima') {
+    const rawOrders = input.spec.options.orders;
+    const [p, d, q] = Array.isArray(rawOrders) && rawOrders.length === 3
+      ? rawOrders.map(v => Number(v))
+      : [1, 1, 1];
+    const orderPattern = input.language === 'r'
+      ? new RegExp(`order\\s*=\\s*c\\s*\\(\\s*${p}\\s*,\\s*${d}\\s*,\\s*${q}\\s*\\)`, 'i')
+      : input.language === 'python'
+        ? new RegExp(`order\\s*=\\s*\\(\\s*${p}\\s*,\\s*${d}\\s*,\\s*${q}\\s*\\)`, 'i')
+        : new RegExp(`\\barima\\s*\\(\\s*${p}\\s*,\\s*${d}\\s*,\\s*${q}\\s*\\)`, 'i');
+    const orderPassed = orderPattern.test(executable);
+    checks.push({
+      label: 'ARIMA (p, d, q) order',
+      passed: orderPassed,
+      detail: orderPassed
+        ? `Matches requested ARIMA(${p}, ${d}, ${q}) specification.`
+        : `Expected ARIMA(${p}, ${d}, ${q}) order was not detected.`,
+    });
+
+    if (input.language === 'stata') {
+      const hasTsset = /^\s*tsset\s+/im.test(executable);
+      checks.push({
+        label: 'Stata active tsset',
+        passed: hasTsset,
+        detail: hasTsset
+          ? 'Time-series structure is declared with an active tsset command.'
+          : 'Add an active (uncommented) tsset command before running arima in Stata.',
+      });
+    }
+
+    const horizon = typeof input.spec.options.horizon === 'number' ? input.spec.options.horizon : 12;
+    if (horizon > 0) {
+      const forecastPassed = input.language === 'r'
+        ? /\bforecast\s*\(/i.test(executable)
+        : input.language === 'python'
+          ? /\.get_forecast\s*\(/i.test(executable)
+          : /^\s*tsappend\b/im.test(executable) && /^\s*predict\b/im.test(executable);
+      checks.push({
+        label: 'Out-of-sample forecast',
+        passed: forecastPassed,
+        detail: forecastPassed
+          ? `Generates ${horizon}-step out-of-sample forecasts with intervals.`
+          : 'Expected out-of-sample h-step forecast command was not detected.',
+      });
+    }
   }
 
   return checks;
