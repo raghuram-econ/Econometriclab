@@ -21,6 +21,7 @@ import { useNavigation } from '../../hooks/useNavigation';
 import { ModuleIntroCard } from '../shared/ModuleIntroCard';
 import { cn } from '../../lib/utils';
 import { runOLS, preprocessDataAndVars } from '../../lib/econometrics/ols';
+import { ramseyReset } from '../../lib/econometrics/diagnostics';
 import { jacobiEigenvalues } from './FactorAnalysisLab';
 
 // Error function (Abramowitz & Stegun 7.1.26, |error| < 1.5e-7) used for the
@@ -209,6 +210,131 @@ function computeGoldfeldQuandtTest(recon: ReconResult): HeteroTestResult {
     return { ok: true, stat: F, df1: dfNum, df2: dfDen, p };
   } catch (e: any) {
     return { ok: false, reason: e?.message || 'Goldfeld-Quandt sub-sample regressions failed.' };
+  }
+}
+
+// Average ranks with proper tie handling (for Spearman Rank Correlation Test).
+function averageRanks(values: number[]): number[] {
+  const n = values.length;
+  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const ranks = new Array<number>(n);
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j + 1 < n && indexed[j + 1]!.v === indexed[i]!.v) j++;
+    const avgRank = (i + j) / 2 + 1;
+    for (let k = i; k <= j; k++) ranks[indexed[k]!.i] = avgRank;
+    i = j + 1;
+  }
+  return ranks;
+}
+
+// Park Test (Unit 5 syllabus): regresses ln(e_i^2) on ln(y_hat_i)
+// (falling back to ln(|y_hat_i|) if non-positive values exist).
+function computeParkTest(recon: ReconResult): HeteroTestResult {
+  if (!recon.ok) return { ok: false, reason: recon.reason };
+  const residuals: number[] = recon.refit.residuals || [];
+  const fitted: number[] = recon.refit.fitted || [];
+  const parkData: { ln_e2: number; ln_yhat: number }[] = [];
+  for (let i = 0; i < residuals.length; i++) {
+    const e2 = (residuals[i] ?? 0) ** 2;
+    const yh = Math.abs(fitted[i] ?? 0);
+    if (e2 > 1e-12 && yh > 1e-12) {
+      parkData.push({ ln_e2: Math.log(e2), ln_yhat: Math.log(yh) });
+    }
+  }
+  if (parkData.length < 8) {
+    return { ok: false, reason: 'Insufficient positive (e², |ŷ|) observations for the Park test.' };
+  }
+  try {
+    const res = runOLS(parkData, 'ln_e2', ['ln_yhat'], true, false, undefined, false, false);
+    const coefRow = (res.coefficients || []).find((c: any) => c.variable === 'ln_yhat');
+    if (!coefRow) return { ok: false, reason: 'Could not extract slope coefficient for Park test.' };
+    const tStat = Math.abs(Number(coefRow.tStat));
+    const df = parkData.length - 2;
+    const p = 2 * (1 - jStat.studentt.cdf(tStat, df));
+    return { ok: true, stat: tStat, df1: df, p };
+  } catch (e: any) {
+    return { ok: false, reason: e?.message || 'Park auxiliary regression failed.' };
+  }
+}
+
+// Spearman Rank Correlation Test (Unit 5 syllabus):
+// correlates ranks of |e_i| with ranks of |y_hat_i|.
+function computeSpearmanHeteroTest(recon: ReconResult): HeteroTestResult {
+  if (!recon.ok) return { ok: false, reason: recon.reason };
+  const residuals: number[] = recon.refit.residuals || [];
+  const fitted: number[] = recon.refit.fitted || [];
+  const n = Math.min(residuals.length, fitted.length);
+  if (n < 6) {
+    return { ok: false, reason: 'Insufficient observations for the Spearman Rank Correlation test.' };
+  }
+  const absE = residuals.slice(0, n).map(r => Math.abs(r));
+  const absYhat = fitted.slice(0, n).map(y => Math.abs(y));
+  const rE = averageRanks(absE);
+  const rY = averageRanks(absYhat);
+  const mE = rE.reduce((a, b) => a + b, 0) / n;
+  const mY = rY.reduce((a, b) => a + b, 0) / n;
+  let num = 0, dE = 0, dY = 0;
+  for (let i = 0; i < n; i++) {
+    const a = rE[i]! - mE;
+    const b = rY[i]! - mY;
+    num += a * b;
+    dE += a * a;
+    dY += b * b;
+  }
+  const denom = Math.sqrt(dE * dY);
+  if (denom <= 1e-12) {
+    return { ok: false, reason: 'Zero variance in ranks; cannot compute Spearman correlation.' };
+  }
+  const rho = Math.max(-0.999999, Math.min(0.999999, num / denom));
+  const df = n - 2;
+  const tStat = Math.abs(rho * Math.sqrt(df / (1 - rho * rho)));
+  const p = 2 * (1 - jStat.studentt.cdf(tStat, df));
+  return { ok: true, stat: rho, df1: df, p };
+}
+
+function computeResetTest(recon: ReconResult): HeteroTestResult {
+  if (!recon.ok) return { ok: false, reason: recon.reason };
+  const { filteredData, finalYVar, finalXVars } = recon;
+  if (filteredData.length < finalXVars.length + 5) {
+    return { ok: false, reason: 'Insufficient observations for Ramsey RESET test.' };
+  }
+  try {
+    const Y_val = filteredData.map((row: any) => Number(row[finalYVar]));
+    const X_mat = filteredData.map((row: any) => finalXVars.map(v => Number(row[v])));
+    const res = ramseyReset(Y_val, X_mat);
+    if (!Number.isFinite(res.stat) || !Number.isFinite(res.pValue)) {
+      return { ok: false, reason: 'Ramsey RESET produced non-finite values.' };
+    }
+    return { ok: true, stat: res.stat, df1: 2, df2: res.n - (finalXVars.length + 3), p: res.pValue };
+  } catch (e: any) {
+    return { ok: false, reason: e?.message || 'Ramsey RESET auxiliary regression failed.' };
+  }
+}
+
+function computeLinkTest(recon: ReconResult): HeteroTestResult {
+  if (!recon.ok) return { ok: false, reason: recon.reason };
+  const { filteredData, finalYVar, refit } = recon;
+  const fitted: number[] = refit.fitted || [];
+  if (filteredData.length < 6) {
+    return { ok: false, reason: 'Insufficient observations for Pregibon Link test.' };
+  }
+  try {
+    const linkData = filteredData.map((row: any, i: number) => ({
+      _y: Number(row[finalYVar]),
+      _hat: fitted[i] ?? 0,
+      _hatsq: (fitted[i] ?? 0) ** 2,
+    }));
+    const res = runOLS(linkData, '_y', ['_hat', '_hatsq'], true, false, undefined, false, false);
+    const hatSqRow = (res.coefficients || []).find((c: any) => c.variable === '_hatsq');
+    if (!hatSqRow) return { ok: false, reason: 'Could not extract _hatsq coefficient for Link test.' };
+    const tStat = Number(hatSqRow.tStat);
+    const df = linkData.length - 3;
+    const p = 2 * (1 - jStat.studentt.cdf(Math.abs(tStat), df));
+    return { ok: true, stat: tStat, df1: df, p };
+  } catch (e: any) {
+    return { ok: false, reason: e?.message || 'Pregibon Link test regression failed.' };
   }
 }
 
@@ -477,6 +603,10 @@ export function DiagnosticsCenter() {
 
   const whiteResult = computeWhiteTest(dataRecon);
   const gqResult = computeGoldfeldQuandtTest(dataRecon);
+  const parkResult = computeParkTest(dataRecon);
+  const spearmanResult = computeSpearmanHeteroTest(dataRecon);
+  const resetResult = computeResetTest(dataRecon);
+  const linkResult = computeLinkTest(dataRecon);
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-16">
@@ -800,14 +930,62 @@ export function DiagnosticsCenter() {
                           )}
                         </td>
                       </tr>
+                      <tr className="border-b border-slate-200 bg-slate-50">
+                        <td className="py-2.5 px-4 font-bold text-slate-800" title={!parkResult.ok ? parkResult.reason : 'Regression of ln(e²) on ln(|ŷ|)'}>Park Test (ln e² on ln |ŷ|)</td>
+                        <td className="py-2.5 px-4 text-right text-slate-700">
+                          {parkResult.ok ? `|t| = ${parkResult.stat.toFixed(3)}` : '--'}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-slate-700">
+                          {parkResult.ok ? parkResult.p.toFixed(4) : '--'}
+                        </td>
+                        <td className="py-2.5 pr-4 text-right">
+                          {parkResult.ok ? (
+                            <span className={cn(
+                              "text-[9px] font-bold uppercase px-2 py-0.5 rounded",
+                              parkResult.p < 0.05 ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            )}>
+                              {parkResult.p < 0.05 ? 'WARN (HETERO)' : 'PASS (HOMO)'}
+                            </span>
+                          ) : (
+                            <span className="bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold uppercase px-2 py-0.5 rounded" title={parkResult.reason}>
+                              N/A
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-slate-200">
+                        <td className="py-2.5 px-4 font-bold text-slate-800" title={!spearmanResult.ok ? spearmanResult.reason : 'Rank correlation of |e| and |ŷ|'}>Spearman Rank Correlation Test</td>
+                        <td className="py-2.5 px-4 text-right text-slate-700">
+                          {spearmanResult.ok ? `ρ = ${spearmanResult.stat.toFixed(4)}` : '--'}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-slate-700">
+                          {spearmanResult.ok ? spearmanResult.p.toFixed(4) : '--'}
+                        </td>
+                        <td className="py-2.5 pr-4 text-right">
+                          {spearmanResult.ok ? (
+                            <span className={cn(
+                              "text-[9px] font-bold uppercase px-2 py-0.5 rounded",
+                              spearmanResult.p < 0.05 ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            )}>
+                              {spearmanResult.p < 0.05 ? 'WARN (HETERO)' : 'PASS (HOMO)'}
+                            </span>
+                          ) : (
+                            <span className="bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold uppercase px-2 py-0.5 rounded" title={spearmanResult.reason}>
+                              N/A
+                            </span>
+                          )}
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
 
-                {(!whiteResult.ok || !gqResult.ok) && (
+                {(!whiteResult.ok || !gqResult.ok || !parkResult.ok || !spearmanResult.ok) && (
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-[10px] text-slate-500 font-mono space-y-1">
                     {!whiteResult.ok && <p>White's test not computable: {whiteResult.reason}</p>}
                     {!gqResult.ok && <p>Goldfeld-Quandt not computable: {gqResult.reason}</p>}
+                    {!parkResult.ok && <p>Park test not computable: {parkResult.reason}</p>}
+                    {!spearmanResult.ok && <p>Spearman Rank test not computable: {spearmanResult.reason}</p>}
                   </div>
                 )}
 
@@ -896,26 +1074,63 @@ export function DiagnosticsCenter() {
                   <h4 className="text-xs font-bold uppercase tracking-wider text-[#1a2744] font-mono">Functional Form Specification & RESET tests</h4>
                 </div>
 
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[10px] text-amber-800 font-mono font-bold uppercase tracking-wide">
-                  Not yet implemented -- these tests are not computed for any model in this lab.
-                </div>
+                {(!resetResult.ok || !linkResult.ok) && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-[10px] text-slate-500 font-mono space-y-1">
+                    {!resetResult.ok && <p>Ramsey RESET not computable: {resetResult.reason}</p>}
+                    {!linkResult.ok && <p>Pregibon Link test not computable: {linkResult.reason}</p>}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-white p-5 border border-slate-200 rounded-lg space-y-3">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[#1a2744] font-mono">I. Ramsey RESET Test (Omitted Variables)</p>
-                    <div className="flex justify-between items-baseline">
-                      <span className="font-mono text-sm font-bold text-slate-400">Not computed for this model</span>
-                    </div>
+                    {resetResult.ok ? (
+                      <>
+                        <div className="text-3xl font-black text-slate-800 font-mono tracking-tight">
+                          F = {resetResult.stat.toFixed(4)}
+                        </div>
+                        <div className={cn(
+                          "p-2.5 rounded text-[9px] font-mono font-bold uppercase flex items-center gap-1.5 border",
+                          resetResult.p < 0.05 ? "bg-amber-50 border-amber-100 text-amber-800" : "bg-emerald-50 border-emerald-100 text-emerald-800"
+                        )}>
+                          {resetResult.p < 0.05 ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                          {resetResult.p < 0.05
+                            ? `Verdict: Reject H₀ (p = ${resetResult.p.toFixed(4)}). Possible omitted nonlinearities.`
+                            : `Verdict: Fail to reject H₀ (p = ${resetResult.p.toFixed(4)}). Functional form looks adequate.`}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex justify-between items-baseline">
+                        <span className="font-mono text-sm font-bold text-slate-400">Not computed for this model</span>
+                      </div>
+                    )}
                     <p className="text-xs text-slate-500 font-serif leading-relaxed">
-                      RESET tests whether non-linear combinations of fitted values help explain the dependent variable. A high p-value would indicate the linear-additive specification is unlikely to suffer from severe omitted non-linearities.
+                      RESET tests whether non-linear combinations of fitted values (ŷ², ŷ³) help explain the dependent variable. A high p-value indicates the linear-additive specification is unlikely to suffer from severe omitted non-linearities.
                     </p>
                   </div>
 
                   <div className="bg-white p-5 border border-slate-200 rounded-lg space-y-3">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[#1a2744] font-mono">II. Pregibon Link Test for Model Specification</p>
-                    <div className="flex justify-between items-baseline">
-                      <span className="font-mono text-sm font-bold text-slate-400">Not computed for this model</span>
-                    </div>
+                    {linkResult.ok ? (
+                      <>
+                        <div className="text-3xl font-black text-slate-800 font-mono tracking-tight">
+                          t(ŷ²) = {linkResult.stat.toFixed(3)}
+                        </div>
+                        <div className={cn(
+                          "p-2.5 rounded text-[9px] font-mono font-bold uppercase flex items-center gap-1.5 border",
+                          linkResult.p < 0.05 ? "bg-amber-50 border-amber-100 text-amber-800" : "bg-emerald-50 border-emerald-100 text-emerald-800"
+                        )}>
+                          {linkResult.p < 0.05 ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                          {linkResult.p < 0.05
+                            ? `Verdict: Reject H₀ (p = ${linkResult.p.toFixed(4)}). Specification error suspected.`
+                            : `Verdict: Fail to reject H₀ (p = ${linkResult.p.toFixed(4)}). No link misspecification detected.`}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex justify-between items-baseline">
+                        <span className="font-mono text-sm font-bold text-slate-400">Not computed for this model</span>
+                      </div>
+                    )}
                     <p className="text-xs text-slate-500 font-serif leading-relaxed">
                       Regresses y on fitted values (ŷ) and squared fitted values (ŷ²). If ŷ² is significant (p &lt; 0.05), it suggests a specification error (wrong functional form or omitted variables).
                     </p>
